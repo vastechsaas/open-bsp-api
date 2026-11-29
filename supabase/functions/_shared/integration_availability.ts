@@ -13,7 +13,7 @@ export type IntegrationAvailabilityClient = {
 export async function requireIntegrationAvailable(
   client: IntegrationAvailabilityClient,
   organizationId: string,
-  integrationId: "whatsapp" | "instagram",
+  integrationId: "whatsapp" | "instagram" | "whatsapp_web",
 ) {
   const { data, error } = await client.rpc("is_integration_available", {
     p_organization_id: organizationId,

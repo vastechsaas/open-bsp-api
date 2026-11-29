@@ -1,0 +1,6 @@
+runtime.env
+.env
+data/
+backups/
+__pycache__/
+*.tar

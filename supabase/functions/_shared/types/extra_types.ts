@@ -106,7 +106,16 @@ export type InstagramOrganizationAddressExtra = {
 // `service` column (or via a cast at WA-/IG-specific read sites).
 export type OrganizationAddressExtra =
   | WhatsAppOrganizationAddressExtra
-  | InstagramOrganizationAddressExtra;
+  | InstagramOrganizationAddressExtra
+  | WhatsAppWebOrganizationAddressExtra;
+
+export type WhatsAppWebOrganizationAddressExtra = {
+  access_token?: never;
+  phone_number?: string;
+  connection_method?: "linked_device";
+  connection_issue?: "logged_out" | "temporary_ban" | null;
+};
+
 
 export type ConversationExtra = {
   memory?: Memory;

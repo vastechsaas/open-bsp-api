@@ -152,6 +152,7 @@ const repository: MediaRepository = {
 };
 
 async function processMedia(incoming: MessageRow): Promise<MediaResult> {
+  if (incoming.service === "whatsapp-web") return { outcome: "skipped" };
   const log_update_and_respond = (
     logLevel: "error" | "warn" | "info",
     logMessage: string,

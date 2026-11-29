@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!probe/
+!probe/**
+!policy/
+!policy/**
