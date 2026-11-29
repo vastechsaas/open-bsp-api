@@ -26,7 +26,7 @@ for (const outcome of ["accepted", "timeout", "rejected"] as const) {
     Deno.env.set("SUPABASE_URL", "https://database.invalid");
     Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service");
     const originalFetch = globalThis.fetch;
-    let sent = 0, claimed = false;
+    let sent = 0, claimed = false, credentialReads = 0;
     const writes: unknown[] = [];
     const message = {
       id: "15710000-0000-4000-8000-000000000001",
@@ -69,6 +69,11 @@ for (const outcome of ["accepted", "timeout", "rejected"] as const) {
         return Response.json(true);
       }
       if (url.pathname.endsWith("/tiktok_credentials")) {
+        assert(
+          claimed,
+          "The message must be claimed before any credential refresh",
+        );
+        credentialReads++;
         return Response.json({
           access_token: "private-token",
           expires_at: new Date(Date.now() + 86400000).toISOString(),
@@ -101,6 +106,11 @@ for (const outcome of ["accepted", "timeout", "rejected"] as const) {
       const first = await handleTikTokDispatch(request());
       const result = await first.json();
       assertEquals(sent, 1);
+      assertEquals(
+        credentialReads,
+        1,
+        "Duplicate hooks do not enter credential refresh",
+      );
       if (outcome === "accepted") assertEquals(result.sent, true);
       else assertEquals(result.needs_review, outcome === "timeout");
       const duplicate = await handleTikTokDispatch(request());

@@ -103,6 +103,16 @@ product approval is separate from ordinary Login Kit access.
   approved scopes are required before a live account test.
 - Staging schema/settings backups were taken outside the repository.
 - Staging migration dry run lists only the new TikTok migration.
+- The migration and all three TikTok functions are now deployed to staging. Live
+  unsigned webhook / unauthenticated dispatcher / unauthenticated management
+  checks returned 403 / 401 / 401.
+- UI commit `d4486c0` is pushed on its feature branch and merged into
+  `meta_vista_frontend`. Build and database-type synchronization passed. The
+  three new lint errors were fixed and affected files rechecked; existing
+  repository warnings remain.
+- Final dispatcher review found and tested a refresh/duplicate-hook race.
+  Dispatch ownership is acquired before credential refresh; duplicate hooks
+  never enter refresh or change a message being handled by its first request.
 
 ## Rollback
 

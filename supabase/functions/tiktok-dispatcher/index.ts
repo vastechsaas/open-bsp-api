@@ -30,11 +30,6 @@ export async function handleTikTokDispatch(request: Request) {
     if (row.service !== "tiktok" || row.direction !== "outgoing") {
       return new Response(null, { status: 202 });
     }
-    await tiktokCredential(
-      client,
-      row.organization_id,
-      row.organization_address,
-    );
     const { data: claimed } = await client.rpc("claim_tiktok_dispatch", {
       p_message_id: row.id,
     }).throwOnError();
@@ -46,6 +41,14 @@ export async function handleTikTokDispatch(request: Request) {
       provider_conversation_id?: string;
       comment?: { video_id: string; comment_id: string };
     };
+    // Own the message before refresh: duplicate hooks must not fail a message
+    // while its first dispatcher is holding the account's refresh lease.
+    const credential = await tiktokCredential(
+      client,
+      row.organization_id,
+      row.organization_address,
+    );
+    job.access_token = credential.access_token;
     const content = row.content;
     let body: Record<string, unknown>;
     if (job.comment) {
