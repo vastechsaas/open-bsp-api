@@ -106,7 +106,21 @@ export type InstagramOrganizationAddressExtra = {
 // `service` column (or via a cast at WA-/IG-specific read sites).
 export type OrganizationAddressExtra =
   | WhatsAppOrganizationAddressExtra
-  | InstagramOrganizationAddressExtra;
+  | InstagramOrganizationAddressExtra
+  | TikTokOrganizationAddressExtra;
+
+// Public profile only. Tokens live in backend-only tiktok_credentials.
+export type TikTokOrganizationAddressExtra = {
+  access_token?: never;
+  refresh_token?: never;
+  open_id?: string;
+  username?: string;
+  name?: string;
+  profile_picture_url?: string;
+  token_expires_at?: string;
+  scopes?: string[];
+  needs_reauth?: string;
+};
 
 export type ConversationExtra = {
   memory?: Memory;

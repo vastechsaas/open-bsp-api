@@ -85,6 +85,7 @@ type AnthropicToolInfo = {
 
 export type TextPart = {
   type: "text";
+  tiktok_comment?: { video_id: string; comment_id: string };
   kind: "text" | "reaction" | "caption" | "transcription" | "description";
   text: string;
   artifacts?: Part[];

@@ -3707,6 +3707,169 @@ export type Database = {
           },
         ]
       }
+      tiktok_credentials: {
+        Row: {
+          access_token: string
+          address: string
+          expires_at: string
+          open_id: string
+          organization_id: string
+          refresh_expires_at: string
+          refresh_lease_until: string
+          refresh_token: string
+          revision: number
+        }
+        Insert: {
+          access_token: string
+          address: string
+          expires_at: string
+          open_id: string
+          organization_id: string
+          refresh_expires_at: string
+          refresh_lease_until?: string
+          refresh_token: string
+          revision?: number
+        }
+        Update: {
+          access_token?: string
+          address?: string
+          expires_at?: string
+          open_id?: string
+          organization_id?: string
+          refresh_expires_at?: string
+          refresh_lease_until?: string
+          refresh_token?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_credentials_organization_id_address_fkey"
+            columns: ["organization_id", "address"]
+            isOneToOne: true
+            referencedRelation: "organizations_addresses"
+            referencedColumns: ["organization_id", "address"]
+          },
+        ]
+      }
+      tiktok_dispatch_attempts: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          message_id: string
+          organization_id: string
+          phase: string
+          started_at: string | null
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          message_id: string
+          organization_id: string
+          phase: string
+          started_at?: string | null
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          message_id?: string
+          organization_id?: string
+          phase?: string
+          started_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_dispatch_attempts_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tiktok_dispatch_attempts_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tiktok_dispatch_attempts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tiktok_oauth_requests: {
+        Row: {
+          consumed_at: string | null
+          expires_at: string
+          id: string
+          organization_id: string
+          redirect_uri: string
+          result_address: string | null
+          user_id: string
+        }
+        Insert: {
+          consumed_at?: string | null
+          expires_at?: string
+          id?: string
+          organization_id: string
+          redirect_uri: string
+          result_address?: string | null
+          user_id: string
+        }
+        Update: {
+          consumed_at?: string | null
+          expires_at?: string
+          id?: string
+          organization_id?: string
+          redirect_uri?: string
+          result_address?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_oauth_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tiktok_threads: {
+        Row: {
+          address: string
+          contact_address: string
+          last_incoming_at: string | null
+          organization_id: string
+          provider_conversation_id: string
+        }
+        Insert: {
+          address: string
+          contact_address: string
+          last_incoming_at?: string | null
+          organization_id: string
+          provider_conversation_id: string
+        }
+        Update: {
+          address?: string
+          contact_address?: string
+          last_incoming_at?: string | null
+          organization_id?: string
+          provider_conversation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_threads_organization_id_address_fkey"
+            columns: ["organization_id", "address"]
+            isOneToOne: false
+            referencedRelation: "organizations_addresses"
+            referencedColumns: ["organization_id", "address"]
+          },
+        ]
+      }
       user_notifications: {
         Row: {
           actor_agent_id: string | null
@@ -4075,6 +4238,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      authorize_tiktok_send: {
+        Args: { p_comment?: boolean; p_message_id: string }
+        Returns: boolean
+      }
       begin_campaign_dispatch_send: {
         Args: { p_job_id: string; p_token: string }
         Returns: boolean
@@ -4204,6 +4371,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_tiktok_dispatch: { Args: { p_message_id: string }; Returns: Json }
       claim_whatsapp_attachment_recovery: {
         Args: never
         Returns: {
@@ -4255,6 +4423,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      complete_tiktok_connection: {
+        Args: {
+          p_credentials: Json
+          p_open_id: string
+          p_profile: Json
+          p_request_id: string
+          p_user_id: string
+        }
+        Returns: string
       }
       complete_whatsapp_account_sync: {
         Args: { p_request_id: string; p_revision: string }
@@ -5017,6 +5195,18 @@ export type Database = {
           p_receipt_type: string
         }
         Returns: boolean
+      }
+      ingest_tiktok_message: {
+        Args: {
+          p_content: Json
+          p_external_id: string
+          p_open_id: string
+          p_outgoing?: boolean
+          p_peer: string
+          p_provider_conversation: string
+          p_timestamp: string
+        }
+        Returns: string
       }
       init_data: {
         Args: {
@@ -6628,6 +6818,7 @@ export type Database = {
       service:
         | "whatsapp"
         | "instagram"
+        | "tiktok"
         | "local"
         | "slack"
         | "discord"
@@ -7331,7 +7522,15 @@ export const Constants = {
       direction: ["incoming", "outgoing", "internal"],
       log_level: ["info", "warning", "error"],
       role: ["owner", "admin", "supervisor", "member", "agent"],
-      service: ["whatsapp", "instagram", "local", "slack", "discord", "teams"],
+      service: [
+        "whatsapp",
+        "instagram",
+        "tiktok",
+        "local",
+        "slack",
+        "discord",
+        "teams",
+      ],
       webhook_operation: ["insert", "update"],
       webhook_table: [
         "messages",
