@@ -29,6 +29,9 @@ app.onError((error, c) => {
   }, 502);
 });
 async function owner(req: Request, organizationId: string) {
+  if (!/^Bearer \S+$/.test(req.headers.get("Authorization") ?? "")) {
+    throw new HTTPException(401, { message: "Authentication required" });
+  }
   if (!organizationId) {
     throw new HTTPException(400, { message: "Organization required" });
   }
