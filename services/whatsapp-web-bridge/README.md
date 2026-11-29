@@ -97,3 +97,35 @@ retains session data. Do not change production webhooks, credentials or
 Supabase. Disabling the staging integration must not delete device sessions or
 queued events. Review any uncertain outbound sends before retrying; upstream
 dispatch is not an idempotent send API.
+
+## Staging rollout evidence — 30 November 2026
+
+- Backend implementation: `1ea5d5f066859dcd29fb34ae4e9e322089201c90`; frontend:
+  `0c22cc5915ae3abe238fcaa0a47be9c217a0f102`. Both merged into their staging
+  branches. Staging Vercel deployment passed; the live client targets
+  `acifbsuxmpdtlhbsvhlj`, not Main or Oracle Supabase.
+- Both additive migrations were applied locally and to staging. The second
+  preserves shared organization sessions when the original pairing user is
+  removed; the first, already-applied migration was not edited.
+- At the user's request, enabled `whatsapp_web` for all 12 existing staging
+  organizations. Other integration settings were preserved. Catalogue default
+  remains disabled for future organizations. The private backup directory
+  contains the schema/settings snapshots and `availability-rollout.json`,
+  recording the real database operator and before/after revisions.
+- Oracle runs the ARM64 direct-only `31ac6f6-staging-r2` release, pinned to
+  `sha256:3c91f31e1cbe200bd093fe27f9b9ba5c0b08bc8e06ea05cbdb6eeb5e2dee321b`.
+  Archive SHA-256:
+  `9c185fe9a5371c8e2f3a458eaefe3764d2e2f0c02899a7f525fe627f4d68094d`.
+  Authenticated HTTPS checks passed, with no pairing or send requests. Do not
+  roll paired sessions back to the older unfiltered r1 image.
+- Full backend validation passed (68 SQL files, 1,643 assertions), followed by
+  the affected 30-assertion database suite after the retention correction.
+  Upstream Go, direct-ingress policy, health-probe and runtime helper tests
+  passed. UI type-check, production build and existing 533 tests passed; all six
+  new connector tests passed after correcting test-only assertions.
+- Authenticated staging maintenance returned HTTP 200 with zero accounts and
+  dispatch jobs. No numbers were paired and no messages were sent. Actual QR
+  pairing and device delivery remain for the user's disposable-account tests.
+- Production application branches, Supabase configuration and frontend were not
+  changed. Only the isolated staging bridge and its proxy path were added to the
+  shared Oracle host; existing production services were not restarted.
