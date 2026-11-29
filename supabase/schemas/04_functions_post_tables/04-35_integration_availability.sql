@@ -35,7 +35,7 @@ begin
       'enabled', coalesce(a.enabled,c.default_enabled), 'connected_count', coalesce(n.total,0)) order by c.id), '[]'::jsonb)
       from public.integration_catalogue c left join public.organization_integration_availability a
       on a.integration_id = c.id and a.organization_id = p_organization_id
-      left join (select service::text as integration_id, count(*) as total from public.organizations_addresses
+      left join (select case when service::text='whatsapp-web' then 'whatsapp_web' else service::text end as integration_id, count(*) as total from public.organizations_addresses
         where organization_id = p_organization_id and status = 'connected' group by service) n on n.integration_id = c.id));
 end;
 $$;

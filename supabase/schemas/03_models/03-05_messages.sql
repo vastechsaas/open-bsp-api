@@ -106,6 +106,7 @@ on public.messages
 for each row
 when (
   new.direction = 'incoming'::public.direction
+  and new.service::text <> 'whatsapp-web' -- manual Chat Center connector in v1
   and (new.status ->> 'pending') is not null
 )
 execute function public.edge_function('/agent-client', 'post');
@@ -120,6 +121,10 @@ when (
   and (
     (old.status ->> 'read') <> (new.status ->> 'read')
     or (old.status ->> 'typing') <> (new.status ->> 'typing')
+    or (new.service::text = 'whatsapp-web' and (
+      (old.status ->> 'read') is distinct from (new.status ->> 'read')
+      or (old.status ->> 'typing') is distinct from (new.status ->> 'typing')
+    ))
   )
   and (new.status ->> 'pending') is not null
 )
@@ -167,6 +172,7 @@ when (
     or new.direction = 'incoming'::public.direction
   )
   and (new.status ->> 'pending') is not null
+  and new.service::text <> 'whatsapp-web' -- no automatic interpretation for this connector
   and (new.content ->> 'type') = 'file'
 )
 execute function public.edge_function('/media-preprocessor', 'post');

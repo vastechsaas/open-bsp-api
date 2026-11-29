@@ -125,6 +125,12 @@ Deno.serve(async (req) => {
   const client = createUnsecureClient();
 
   const incoming = ((await req.json()) as WebhookPayload<MessageRow>).record!;
+  if (incoming.service === "whatsapp-web") {
+    await client.from("messages").update({
+      status: { preprocessed: new Date().toISOString() },
+    }).eq("id", incoming.id).eq("service", "whatsapp-web").throwOnError();
+    return new Response("Manual connector", { status: 202 });
+  }
   if (
     incoming.content.type === "file" && incoming.content.attachment_recovery &&
     incoming.content.attachment_recovery !== "ready"

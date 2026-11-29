@@ -1,0 +1,56 @@
+name: openbsp-whatsapp-web-staging
+
+services:
+  bridge:
+    image: ${BRIDGE_IMAGE:?Use the tested ARM64 image ID or reviewed release tag}
+    platform: linux/arm64
+    pull_policy: never
+    restart: unless-stopped
+    env_file: runtime.env
+    environment:
+      DATABASE_URL: file:/data/whatsmeow.db
+      LISTEN_ADDR: 0.0.0.0:8081
+      LINK_EVENTS: "true"
+      LOG_LEVEL: ERROR
+      # No default receiver: each authorized pairing supplies its staging callback.
+      OPENBSP_URL: ""
+      GOMAXPROCS: "1"
+    user: "65532:65532"
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8096:8081"
+    networks:
+      bridge-private: {}
+      https-proxy:
+        aliases:
+          - openbsp-whatsapp-web-staging-bridge
+    init: true
+    stop_grace_period: 45s
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      # Upstream error strings can contain signed media URLs. Do not persist
+      # payload-bearing stdout/stderr; use health and safe backend diagnostics.
+      driver: none
+
+networks:
+  bridge-private: {}
+  https-proxy:
+    external: true
+    name: proxy_default

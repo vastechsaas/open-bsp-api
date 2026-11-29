@@ -4,6 +4,7 @@ create type public.service as enum (
   'whatsapp',
   'instagram',
   'tiktok',
+  'whatsapp-web',
   'local',
   'slack',
   'discord',

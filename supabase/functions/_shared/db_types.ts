@@ -4094,6 +4094,149 @@ export type Database = {
           },
         ]
       }
+      whatsapp_web_accounts: {
+        Row: {
+          address: string
+          control_revision: number
+          link_connected: boolean
+          logout_pending: boolean
+          organization_id: string
+          pairing_id: string
+          phone_number: string
+        }
+        Insert: {
+          address: string
+          control_revision?: number
+          link_connected?: boolean
+          logout_pending?: boolean
+          organization_id: string
+          pairing_id: string
+          phone_number: string
+        }
+        Update: {
+          address?: string
+          control_revision?: number
+          link_connected?: boolean
+          logout_pending?: boolean
+          organization_id?: string
+          pairing_id?: string
+          phone_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_web_accounts_organization_id_address_fkey"
+            columns: ["organization_id", "address"]
+            isOneToOne: true
+            referencedRelation: "organizations_addresses"
+            referencedColumns: ["organization_id", "address"]
+          },
+          {
+            foreignKeyName: "whatsapp_web_accounts_pairing_id_fkey"
+            columns: ["pairing_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_web_pairings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_web_dispatches: {
+        Row: {
+          account_revision: number
+          address: string
+          created_at: string
+          external_id: string | null
+          lease_until: string
+          message_id: string
+          next_attempt_at: string
+          organization_id: string
+          phase: string
+          preparations: number
+        }
+        Insert: {
+          account_revision: number
+          address: string
+          created_at?: string
+          external_id?: string | null
+          lease_until?: string
+          message_id: string
+          next_attempt_at?: string
+          organization_id: string
+          phase?: string
+          preparations?: number
+        }
+        Update: {
+          account_revision?: number
+          address?: string
+          created_at?: string
+          external_id?: string | null
+          lease_until?: string
+          message_id?: string
+          next_attempt_at?: string
+          organization_id?: string
+          phase?: string
+          preparations?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_web_dispatches_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_web_dispatches_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_web_pairings: {
+        Row: {
+          bridge_session_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          method: string
+          organization_id: string
+          phase: string
+          phone_number: string
+          user_id: string | null
+        }
+        Insert: {
+          bridge_session_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id: string
+          method: string
+          organization_id: string
+          phase?: string
+          phone_number: string
+          user_id?: string | null
+        }
+        Update: {
+          bridge_session_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          method?: string
+          organization_id?: string
+          phase?: string
+          phone_number?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_web_pairings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -4165,6 +4308,15 @@ export type Database = {
           p_support_request?: Json
         }
         Returns: string
+      }
+      apply_whatsapp_web_session_event: {
+        Args: {
+          p_event: string
+          p_organization_id: string
+          p_pairing_id: string
+          p_phone_number: string
+        }
+        Returns: Json
       }
       archive_organization: {
         Args: {
@@ -4242,6 +4394,10 @@ export type Database = {
         Args: { p_comment?: boolean; p_message_id: string }
         Returns: boolean
       }
+      authorize_whatsapp_web_send: {
+        Args: { p_message_id: string }
+        Returns: boolean
+      }
       begin_campaign_dispatch_send: {
         Args: { p_job_id: string; p_token: string }
         Returns: boolean
@@ -4281,6 +4437,16 @@ export type Database = {
         Args: { p_payload: Json; p_request_id: string }
         Returns: Json
       }
+      begin_whatsapp_web_pairing: {
+        Args: {
+          p_method: string
+          p_organization_id: string
+          p_phone_number: string
+          p_request_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       business_hours_schedule_open: {
         Args: { p_at: string; p_schedule: Json }
         Returns: boolean
@@ -4313,6 +4479,16 @@ export type Database = {
       cancel_campaign: {
         Args: { p_campaign_id: string; p_organization_id: string }
         Returns: Json
+      }
+      cancel_whatsapp_web_pairing: {
+        Args: {
+          p_method: string
+          p_organization_id: string
+          p_phone_number: string
+          p_request_id: string
+          p_user_id: string
+        }
+        Returns: undefined
       }
       carousel_campaign_ready: {
         Args: { p_mapping: Json; p_media: Json; p_template: Json }
@@ -4378,6 +4554,10 @@ export type Database = {
           lease_token: string
           message_id: string
         }[]
+      }
+      claim_whatsapp_web_dispatch: {
+        Args: { p_message_id: string }
+        Returns: Json
       }
       commit_chatbot_flow_execution: {
         Args: {
@@ -4672,9 +4852,17 @@ export type Database = {
         Args: { p_eligibility: Json; p_job_id: string }
         Returns: Json
       }
+      defer_whatsapp_web_dispatch: {
+        Args: { p_message_id: string }
+        Returns: undefined
+      }
       delete_quick_reply: {
         Args: { p_quick_reply_id: string }
         Returns: string
+      }
+      disconnect_whatsapp_web_account: {
+        Args: { p_address: string; p_organization_id: string }
+        Returns: Json
       }
       duplicate_chatbot_flow_draft: {
         Args: {
@@ -5207,6 +5395,10 @@ export type Database = {
           p_timestamp: string
         }
         Returns: string
+      }
+      ingest_whatsapp_web_batch: {
+        Args: { p_batch: Json; p_pairing_id: string }
+        Returns: number
       }
       init_data: {
         Args: {
@@ -6202,6 +6394,7 @@ export type Database = {
         Returns: string
       }
       recover_campaign_dispatch_jobs: { Args: never; Returns: number }
+      recover_whatsapp_web_dispatches: { Args: never; Returns: string[] }
       remove_platform_organization_agent: {
         Args: { p_agent_id: string; p_request_id: string }
         Returns: boolean
@@ -6819,6 +7012,7 @@ export type Database = {
         | "whatsapp"
         | "instagram"
         | "tiktok"
+        | "whatsapp-web"
         | "local"
         | "slack"
         | "discord"
@@ -7526,6 +7720,7 @@ export const Constants = {
         "whatsapp",
         "instagram",
         "tiktok",
+        "whatsapp-web",
         "local",
         "slack",
         "discord",

@@ -109,6 +109,9 @@ Deno.serve(async (req) => {
   const client = createUnsecureClient();
 
   const incoming = ((await req.json()) as WebhookPayload<MessageRow>).record!;
+  if (incoming.service === "whatsapp-web") {
+    return new Response("Manual connector", { status: 202 });
+  }
 
   const { data: organizationActive } = await client.rpc(
     "is_organization_active",

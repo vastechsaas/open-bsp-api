@@ -107,7 +107,15 @@ export type InstagramOrganizationAddressExtra = {
 export type OrganizationAddressExtra =
   | WhatsAppOrganizationAddressExtra
   | InstagramOrganizationAddressExtra
-  | TikTokOrganizationAddressExtra;
+  | TikTokOrganizationAddressExtra
+  | WhatsAppWebOrganizationAddressExtra;
+
+export type WhatsAppWebOrganizationAddressExtra = {
+  access_token?: never;
+  phone_number?: string;
+  connection_method?: "linked_device";
+  connection_issue?: "logged_out" | "temporary_ban" | null;
+};
 
 // Public profile only. Tokens live in backend-only tiktok_credentials.
 export type TikTokOrganizationAddressExtra = {
