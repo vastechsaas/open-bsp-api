@@ -255,8 +255,11 @@ export type AIAgentExtra = {
   api_url?: string;
   api_key?: string;
   model?: string;
-  // TODO: Add responses (openai), messages (anthropic), generate-content (google).
-  protocol?: "a2a" | "chat_completions";
+  // Keep A2A for existing configured agents; new agents can use Responses.
+  protocol?: "a2a" | "chat_completions" | "responses";
+  response_delay_seconds?: number;
+  welcome_message?: string;
+  multi_message_response?: boolean;
   max_messages?: number;
   temperature?: number;
   max_tokens?: number;

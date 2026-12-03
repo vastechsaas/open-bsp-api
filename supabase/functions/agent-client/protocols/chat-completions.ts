@@ -32,7 +32,9 @@ import utc from "dayjs/plugin/utc";
 import { inspect } from "node:util";
 dayjs.extend(utc);
 
-const MULTI_MESSAGE_RESPONSE = true;
+// Missing values preserve existing multi-message behavior.
+const multiMessageResponse = (context: RequestContext) =>
+  context.agent.extra.multi_message_response !== false;
 const RESPOND_FUNCTION_NAME = "respond";
 
 const RESPOND_TOOL: ChatCompletionTool = {
@@ -375,6 +377,7 @@ export class ChatCompletionsHandler
     const chatCompletionMessages = this.mergeToolUseMessages(messages);
 
     const context = {
+      unavailable_tools: this.context.unavailableTools,
       now: dayjs.utc().format("dddd, YYYY-MM-DD HH:mm [UTC]"),
       user: {
         name: this.context.contact?.name,
@@ -420,7 +423,7 @@ export class ChatCompletionsHandler
       },
     }));
 
-    if (MULTI_MESSAGE_RESPONSE) {
+    if (multiMessageResponse(this.context)) {
       chatCompletionTools.push(RESPOND_TOOL);
     }
 
@@ -442,13 +445,11 @@ export class ChatCompletionsHandler
     const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
     const audio_in = usage.prompt_tokens_details?.audio_tokens ?? 0;
     const audio_out = usage.completion_tokens_details?.audio_tokens ?? 0;
-    const reasoning = usage.completion_tokens_details?.reasoning_tokens ?? 0;
 
     const cost = (prompt - cached - audio_in) * (pricing.input ?? 0) +
       cached * (pricing.cache_read ?? pricing.input ?? 0) +
       audio_in * (pricing.audio_input ?? pricing.input ?? 0) +
-      (completion - reasoning - audio_out) * (pricing.output ?? 0) +
-      reasoning * (pricing.reasoning ?? pricing.output ?? 0) +
+      (completion - audio_out) * (pricing.output ?? 0) +
       audio_out * (pricing.audio_output ?? pricing.output ?? 0);
 
     return cost / quantity;
@@ -512,7 +513,7 @@ export class ChatCompletionsHandler
 
     if (billable) {
       // Block if we don't have pricing for this model
-      if (!costs) {
+      if (!costs?.pricing) {
         throw new Error(`No pricing found for ${provider}/${model}`);
       }
 
@@ -549,7 +550,9 @@ export class ChatCompletionsHandler
           messages: request.messages,
           // TOOLS
           tools: request.tools.length ? request.tools : undefined,
-          tool_choice: MULTI_MESSAGE_RESPONSE ? "required" : undefined,
+          tool_choice: multiMessageResponse(this.context)
+            ? "required"
+            : undefined,
           parallel_tool_calls: request.tools.length ? true : undefined,
           // THINKING
           // ts-expect-error
@@ -644,6 +647,7 @@ export class ChatCompletionsHandler
 
     for (const msg of args.messages) {
       if (msg.type === "text") {
+        if (!msg.text?.trim()) continue;
         outgoing.push({
           organization_id: conversation.organization_id,
           service: conversation.service,
@@ -787,7 +791,7 @@ export class ChatCompletionsHandler
     // TODO: finish reasons: length, content filter
 
     if (finish_reason === "stop" && message.content) {
-      if (MULTI_MESSAGE_RESPONSE) {
+      if (multiMessageResponse(this.context)) {
         log.warn(
           "Unexpected stop finish_reason with tool_choice: required. Falling back to text response.",
         );
