@@ -99,7 +99,9 @@ begin
     if coalesce(external,'') not like 'wmw.'||a.phone_number||'.%' then raise exception 'Message account mismatch' using errcode='42501'; end if;
     stamp:=(item->>'timestamp')::timestamptz;
     if stamp is null or stamp>clock_timestamp()+interval '5 minutes' then raise exception 'Invalid message time'; end if;
-    incoming:=coalesce(item->>'sender_address','')<>'';
+    -- Current bridges stamp the connected account as the sender of phone echoes.
+    -- Older bridges omit it. Neither form is a new inbound customer message.
+    incoming:=coalesce(item->>'sender_address','') not in ('',a.phone_number);
     content:=item->'content';
     if content->>'version' is distinct from '1' or coalesce(content->>'type','') not in ('text','file','data') or content->>'kind' is null then raise exception 'Unsupported message shape'; end if;
     if content->>'type'='file' and coalesce(content#>>'{file,uri}','')<>'' and content#>>'{file,uri}' not like 'internal://media/organizations/'||a.organization_id::text||'/attachments/%' then raise exception 'Media scope mismatch' using errcode='42501'; end if;
