@@ -18,6 +18,7 @@ export interface RequestContext {
   messages: MessageRow[];
   contact?: ContactRow;
   agent: AgentRowWithExtra;
+  unavailableTools?: string[];
 }
 
 export interface ResponseContext {

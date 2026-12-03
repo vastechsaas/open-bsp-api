@@ -94,13 +94,46 @@ Supabase-backed database.
 ### AI agents
 
 Create lightweight agents or connect to external, more advanced agents using
-different protocols like `a2a` and `chat-completions`. Lightweight agents can
-use built-in tools:
+different protocols like `responses` and `chat-completions`. Existing `a2a`
+agents remain supported for compatibility. Lightweight agents can use built-in
+tools:
 
 - MCP client
 - SQL client
 - HTTP client
 - Calculator
+
+### Selective Agents update (staging)
+
+Responses is supported for OpenAI, Groq and compatible custom endpoints. Google
+and Anthropic retain Chat Completions. Provider requests remain subject to the
+existing AI-credit checks and usage ledger; custom provider keys remain usable.
+Agent-level welcome messages and response delay override the organization
+defaults only when defined. Multi-message replies default to the existing
+behavior. Existing memberships, conversation addressing, Chatbot Builder and
+Node ownership/handoff contracts are unchanged.
+
+New SQL tools default to read-only in the editor. Existing tools retain their
+configuration. Also use database credentials with read-only grants: in
+particular, MySQL DDL requires database-level restrictions. HTTP tools enforce
+origin/path restrictions across redirects and never retry requests implicitly.
+Unavailable MCP clients are isolated for one turn, without exposing transport
+errors or repeatedly reconnecting; legacy SSE fallback is limited to 404/405.
+
+The editor reads available credit models from existing billing costs rather than
+a hardcoded list. This slice adds no schema migration or catalogue data. It
+intentionally excludes upstream's membership/addressing redesign and its new
+generic OpenBSP MCP API-management actions.
+
+Focused no-send verification:
+
+```powershell
+cd supabase/functions
+deno test -A agent-client/agents_update_test.ts agent-client/chatbot_test.ts
+```
+
+The tests mock provider/HTTP responses and use only local Postgres for the SQL
+read-only checks. No customer messages or billable provider calls are made.
 
 > [!IMPORTANT]
 > This project prioritizes a decoupled architecture between communication and

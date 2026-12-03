@@ -24,6 +24,8 @@ import type { AgentRowWithExtra, ResponseContext } from "./protocols/base.ts";
 import { getFileMetadata } from "../_shared/media.ts";
 import { type MessageRowV0, toV1 } from "../_shared/messages-v0.ts";
 import { processChatbotMessage } from "./chatbot.ts";
+import { agentBehavior, selectNativeAgent } from "./behavior.ts";
+import { initializeMcpServers } from "./tools/mcp_initialization.ts";
 
 const sanitizeLabel = (label: string) => {
   return label
@@ -50,7 +52,6 @@ export type AgentTool = {
 const PAUSED_CONV_WINDOW = 12 * 60 * 60 * 1000; // 12 hours
 const MESSAGES_TIME_LIMIT = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MESSAGES_QUANTITY_LIMIT = 50;
-const RESPONSE_DELAY_SECS = 3; // 3 seconds
 const MEDIA_PREPROCESSING_TIMEOUT = 30 * 1000; // 30 seconds
 const MEDIA_PREPROCESSING_POLLING_INTERVAL = 5 * 1000; // 5 seconds
 
@@ -231,8 +232,13 @@ Deno.serve(async (req) => {
 
   // WAIT FOR A NEWER MESSAGE
 
-  const delay = (org.extra.response_delay_seconds ?? RESPONSE_DELAY_SECS) *
-    1000;
+  const selectedAgent = selectNativeAgent(
+    agents,
+    conv.service,
+    conversation.extra?.default_agent_id,
+  );
+  const behavior = agentBehavior(selectedAgent?.extra, org.extra);
+  const delay = behavior.delay * 1000;
 
   if (delay > 0) {
     log.info(`Waiting ${delay}ms before processing the message...`);
@@ -282,7 +288,7 @@ Deno.serve(async (req) => {
     ({ direction, content }) =>
       direction === "incoming" &&
       content.type === "text" &&
-      content.text.startsWith("/new"),
+      content.text?.startsWith("/new"),
   );
 
   if (firstMessageIndex > -1) {
@@ -320,7 +326,7 @@ Deno.serve(async (req) => {
   // differs from WhatsApp, which sends the welcome message to all contacts.
 
   if (
-    org.extra.welcome_message &&
+    behavior.welcome &&
     messages.every((m) => m.direction !== "outgoing")
   ) {
     const outgoing: MessageInsert = {
@@ -334,7 +340,7 @@ Deno.serve(async (req) => {
         version: "1",
         type: "text",
         kind: "text",
-        text: org.extra.welcome_message,
+        text: behavior.welcome,
       },
     };
 
@@ -478,291 +484,331 @@ Deno.serve(async (req) => {
    */
 
   const mcpServers: Map<string, MCPServer> = new Map();
+  const unavailableMcp = new Set<string>();
 
   let iteration = 0;
   const max_iterations = 10;
   let shouldContinue = true;
 
-  // Basic ReAct algorithm: stop if no tool uses are found.
-  while (shouldContinue) {
-    iteration++;
+  try {
+    // Basic ReAct algorithm: stop if no tool uses are found.
+    while (shouldContinue) {
+      iteration++;
 
-    let response: ResponseContext = {};
+      let response: ResponseContext = {};
 
-    try {
-      if (iteration > max_iterations) {
-        throw new Error("Max LLM iterations reached!");
-      }
-
-      // CHECK FOR PENDING PREPROCESSING
-
-      while (org.extra.media_preprocessing?.mode === "active") {
-        const pendingPreprocessing = messages.filter(
-          (m) =>
-            m.content.type === "file" &&
-            m.status.pending && // Note: not using status.preprocessing to avoid race conditions with the media preprocessor Edge Function.
-            !m.status.preprocessed &&
-            +new Date(m.status.pending) >
-              +new Date() - MEDIA_PREPROCESSING_TIMEOUT,
-        );
-
-        if (!pendingPreprocessing.length) {
-          break;
+      try {
+        if (iteration > max_iterations) {
+          throw new Error("Max LLM iterations reached!");
         }
 
-        // WAIT FOR THE PREPROCESSING TO COMPLETE
+        // CHECK FOR PENDING PREPROCESSING
 
-        log.info(
-          `Waiting ${MEDIA_PREPROCESSING_POLLING_INTERVAL}ms for pending preprocessing to complete...`,
-        );
+        while (org.extra.media_preprocessing?.mode === "active") {
+          const pendingPreprocessing = messages.filter(
+            (m) =>
+              m.content.type === "file" &&
+              m.status.pending && // Note: not using status.preprocessing to avoid race conditions with the media preprocessor Edge Function.
+              !m.status.preprocessed &&
+              +new Date(m.status.pending) >
+                +new Date() - MEDIA_PREPROCESSING_TIMEOUT,
+          );
 
-        await new Promise((resolve) =>
-          setTimeout(resolve, MEDIA_PREPROCESSING_POLLING_INTERVAL)
-        );
+          if (!pendingPreprocessing.length) {
+            break;
+          }
 
-        // Note: we could check for newer messages here too, but it would bloat the code.
+          // WAIT FOR THE PREPROCESSING TO COMPLETE
 
-        // RETRIEVE PROCESSED MESSAGES
+          log.info(
+            `Waiting ${MEDIA_PREPROCESSING_POLLING_INTERVAL}ms for pending preprocessing to complete...`,
+          );
 
-        const { data: pending_messages } = await client
+          await new Promise((resolve) =>
+            setTimeout(resolve, MEDIA_PREPROCESSING_POLLING_INTERVAL)
+          );
+
+          // Note: we could check for newer messages here too, but it would bloat the code.
+
+          // RETRIEVE PROCESSED MESSAGES
+
+          const { data: pending_messages } = await client
+            .from("messages")
+            .select()
+            .in(
+              "id",
+              pendingPreprocessing.map((m) => m.id),
+            )
+            .throwOnError();
+
+          // Update the messages with the pending processing.
+          for (const pm of pending_messages) {
+            const index = messages.findIndex((m) => m.id === pm.id);
+
+            if (index > -1) {
+              messages[index] = pm;
+            }
+          }
+        }
+
+        // CHECK IF THERE IS A NEWER INCOMING MESSAGE (posterior to the incoming one)
+
+        const { data: new_message } = await client
           .from("messages")
           .select()
-          .in(
-            "id",
-            pendingPreprocessing.map((m) => m.id),
-          )
+          .eq("conversation_id", incoming.conversation_id)
+          .eq("direction", "incoming")
+          .gt("created_at", incoming.created_at)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle()
           .throwOnError();
 
-        // Update the messages with the pending processing.
-        for (const pm of pending_messages) {
-          const index = messages.findIndex((m) => m.id === pm.id);
+        if (new_message) {
+          log.info(
+            `Newer message ${new_message.id} for conversation ${conv.id} found while processing tool use messages and/or waiting for pending preprocessing. Skipping response.`,
+          );
 
-          if (index > -1) {
-            messages[index] = pm;
-          }
+          return new Response("ok", { headers: corsHeaders });
         }
-      }
 
-      // CHECK IF THERE IS A NEWER INCOMING MESSAGE (posterior to the incoming one)
+        // MCP SERVERS INITIALIZATION
+        // It is here because of multi-agents, which we are not using by the time being.
 
-      const { data: new_message } = await client
-        .from("messages")
-        .select()
-        .eq("conversation_id", incoming.conversation_id)
-        .eq("direction", "incoming")
-        .gt("created_at", incoming.created_at)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle()
-        .throwOnError();
+        const mcpServersToInit = agent.extra.tools?.filter(
+          (tool) =>
+            tool.provider === "local" &&
+            tool.type === "mcp" &&
+            !mcpServers.has(tool.label) && !unavailableMcp.has(tool.label),
+        ) || [];
 
-      if (new_message) {
-        log.info(
-          `Newer message ${new_message.id} for conversation ${conv.id} found while processing tool use messages and/or waiting for pending preprocessing. Skipping response.`,
+        const failedMcp = await initializeMcpServers(
+          mcpServersToInit as LocalMCPToolConfig[],
+          mcpServers,
+          unavailableMcp,
+          (tool) => initMCP(tool, context),
         );
-
-        return new Response("ok", { headers: corsHeaders });
-      }
-
-      // MCP SERVERS INITIALIZATION
-      // It is here because of multi-agents, which we are not using by the time being.
-
-      const mcpServersToInit = agent.extra.tools?.filter(
-        (tool) =>
-          tool.provider === "local" &&
-          tool.type === "mcp" &&
-          !mcpServers.has(tool.label),
-      ) || [];
-
-      const mcpServersAux = await Promise.all(
-        mcpServersToInit.map((tool) =>
-          initMCP(tool as LocalMCPToolConfig, context)
-        ),
-      );
-
-      mcpServersAux.forEach((mcp) => {
-        mcpServers.set(mcp.label, mcp);
-      });
-
-      // CURRENT ITERATION TOOLS
-
-      /**
-       * Tools to be passed the agent are gruped in two main categories:
-       * 1. Local tools
-       * 2. External tools
-       *
-       * Local tools need to be passed to the agent with their input schema.
-       * External tools do not require more than their tool config as it comes.
-       *
-       * We have the following tool types:
-       * - `ToolInfo` to tag tool use/result messages with basic tool info (specially `label` and `name`).
-       * - `ToolConfig` for agents to declare their tools (`label`, `name` might be unknown for MCP tools and others).
-       * - `ToolDefinition`, which as its name suggests, defines the tool (`label` is unknown at definition, only `name`).
-       * - `AgentTool`, the combination of config and definition, to be passed to the agent.
-       */
-      const tools: AgentTool[] = [];
-
-      for (const toolConfig of agent.extra.tools || []) {
-        if (toolConfig.provider !== "local") {
-          continue;
+        for (const label of failedMcp) {
+          // Transport errors can contain credential-bearing URLs.
+          log.warn("Agent MCP tool unavailable", { agent_id: agent.id, label });
         }
 
-        switch (toolConfig.type) {
-          case "function": {
-            const unlabeledTool = Toolbox.function.find(
-              (t) => t.name === toolConfig.name,
-            );
-
-            if (!unlabeledTool) {
-              throw new Error(`Tool ${toolConfig.name} not found.`);
-            }
-
-            tools.push(unlabeledTool);
-
-            break;
-          }
-          case "mcp": {
-            const unlabeledTools = mcpServers.get(toolConfig.label)!.tools;
-
-            for (const unlabeledTool of unlabeledTools) {
-              const labeledTool = {
-                provider: toolConfig.provider,
-                type: toolConfig.type,
-                label: toolConfig.label,
-                name: unlabeledTool.name,
-                description: unlabeledTool.description,
-                inputSchema: unlabeledTool
-                  .inputSchema as z.core.JSONSchema.JSONSchema,
-                outputSchema: unlabeledTool.outputSchema as
-                  | z.core.JSONSchema.JSONSchema
-                  | undefined,
-                config: toolConfig.config,
-              };
-
-              tools.push(labeledTool);
-            }
-
-            break;
-          }
-          case "http":
-          case "sql": {
-            const unlabeledTools = Toolbox[toolConfig.type];
-
-            for (const unlabeledTool of unlabeledTools) {
-              const labeledTool = {
-                ...unlabeledTool,
-                label: toolConfig.label,
-                config: toolConfig.config,
-              };
-
-              tools.push(labeledTool);
-            }
-
-            break;
-          }
-        }
-      }
-
-      // AGENT CLIENT REQUEST AND RESPONSE
-
-      const handler = ProtocolFactory.getHandler(tools, context, client);
-
-      const agentRequest = await handler.prepareRequest();
-
-      const agentResponse = await handler.sendRequest(agentRequest);
-
-      response = await handler.processResponse(agentResponse);
-
-      if (!response.messages?.length) {
-        response.messages = [];
-      }
-
-      // TOOL USES AND RESULTS
-
-      const toolUses = response.messages.filter(
-        (m) =>
-          m.direction === "internal" &&
-          m.content.type === "text" &&
-          m.content.tool &&
-          m.content.tool.provider === "local",
-      ) || [];
-
-      for (const row of toolUses) {
-        // Only needed to please the TypeScript compiler
-        if (
-          row.direction !== "internal" ||
-          row.content.type !== "text" ||
-          !row.content.tool ||
-          row.content.tool.provider !== "local"
-        ) {
-          continue;
-        }
+        // CURRENT ITERATION TOOLS
 
         /**
-         * # Tool uses and results within parallel tool use
+         * Tools to be passed the agent are gruped in two main categories:
+         * 1. Local tools
+         * 2. External tools
          *
-         * Chat Completions API produces a single message with several tool choices.
-         * It expects tool results as single messages.
+         * Local tools need to be passed to the agent with their input schema.
+         * External tools do not require more than their tool config as it comes.
          *
-         * On the other hand, Responses API and Messages API also produce a single with several tool uses.
-         * But on the contrary, they expect tool results as a single message.
-         *
-         * Here, the adopted policy is to adhere to the WhatsApp API, this is one message per part.
-         * A tool use/result is considered a part.
+         * We have the following tool types:
+         * - `ToolInfo` to tag tool use/result messages with basic tool info (specially `label` and `name`).
+         * - `ToolConfig` for agents to declare their tools (`label`, `name` might be unknown for MCP tools and others).
+         * - `ToolDefinition`, which as its name suggests, defines the tool (`label` is unknown at definition, only `name`).
+         * - `AgentTool`, the combination of config and definition, to be passed to the agent.
          */
+        const tools: AgentTool[] = [];
 
-        let parts: (Part & ToolInfo)[] = [];
-
-        const toolInfo = row.content.tool;
-
-        const agentTool = tools.find(
-          (t) =>
-            t.provider === toolInfo.provider &&
-            t.type === toolInfo.type &&
-            ("label" in toolInfo ? t.label === toolInfo.label : true) &&
-            t.name === toolInfo.name,
-        );
-
-        try {
-          if (!agentTool) {
-            throw new Error(
-              `Tool ${toolInfo.name} not found between available tools.`,
-            );
+        for (const toolConfig of agent.extra.tools || []) {
+          if (toolConfig.provider !== "local") {
+            continue;
           }
 
-          const ajv = new Ajv2020();
-          // Strip $schema since MCP SDK (via Zod) produces draft-07 schemas,
-          // but Ajv is imported as the 2020-12 build and rejects unknown drafts.
-          // deno-lint-ignore no-explicit-any
-          const { $schema: _, ...schema } = agentTool.inputSchema as any;
-
-          const args = JSON.parse(row.content.text);
-
-          // When JSON parsing is done, the message is converted to a data part.
-          row.content = {
-            version: "1",
-            task: row.content.task,
-            tool: toolInfo,
-            type: "data",
-            kind: "data",
-            data: args,
-          };
-
-          const valid = ajv.validate(schema, args);
-
-          if (!valid) {
-            throw new Error(
-              `Tool input validation failed: ${JSON.stringify(ajv.errors)}`,
-            );
-          }
-
-          switch (toolInfo.type) {
-            case "custom":
+          switch (toolConfig.type) {
             case "function": {
-              const result = await agentTool.implementation(args);
+              const unlabeledTool = Toolbox.function.find(
+                (t) => t.name === toolConfig.name,
+              );
 
-              parts = [
-                {
+              if (!unlabeledTool) {
+                throw new Error(`Tool ${toolConfig.name} not found.`);
+              }
+
+              tools.push(unlabeledTool);
+
+              break;
+            }
+            case "mcp": {
+              const unlabeledTools = mcpServers.get(toolConfig.label)?.tools ??
+                [];
+
+              for (const unlabeledTool of unlabeledTools) {
+                const labeledTool = {
+                  provider: toolConfig.provider,
+                  type: toolConfig.type,
+                  label: toolConfig.label,
+                  name: unlabeledTool.name,
+                  description: unlabeledTool.description,
+                  inputSchema: unlabeledTool
+                    .inputSchema as z.core.JSONSchema.JSONSchema,
+                  outputSchema: unlabeledTool.outputSchema as
+                    | z.core.JSONSchema.JSONSchema
+                    | undefined,
+                  config: toolConfig.config,
+                };
+
+                tools.push(labeledTool);
+              }
+
+              break;
+            }
+            case "http":
+            case "sql": {
+              const unlabeledTools = Toolbox[toolConfig.type];
+
+              for (const unlabeledTool of unlabeledTools) {
+                const labeledTool = {
+                  ...unlabeledTool,
+                  label: toolConfig.label,
+                  config: toolConfig.config,
+                };
+
+                tools.push(labeledTool);
+              }
+
+              break;
+            }
+          }
+        }
+
+        // AGENT CLIENT REQUEST AND RESPONSE
+
+        const handler = ProtocolFactory.getHandler(tools, {
+          ...context,
+          unavailableTools: [...unavailableMcp],
+        }, client);
+
+        const agentRequest = await handler.prepareRequest();
+
+        const agentResponse = await handler.sendRequest(agentRequest);
+
+        response = await handler.processResponse(agentResponse);
+
+        if (!response.messages?.length) {
+          response.messages = [];
+        }
+
+        // TOOL USES AND RESULTS
+
+        const toolUses = response.messages.filter(
+          (m) =>
+            m.direction === "internal" &&
+            m.content.type === "text" &&
+            m.content.tool &&
+            m.content.tool.provider === "local",
+        ) || [];
+
+        for (const row of toolUses) {
+          // Only needed to please the TypeScript compiler
+          if (
+            row.direction !== "internal" ||
+            row.content.type !== "text" ||
+            !row.content.tool ||
+            row.content.tool.provider !== "local"
+          ) {
+            continue;
+          }
+
+          /**
+           * # Tool uses and results within parallel tool use
+           *
+           * Chat Completions API produces a single message with several tool choices.
+           * It expects tool results as single messages.
+           *
+           * On the other hand, Responses API and Messages API also produce a single with several tool uses.
+           * But on the contrary, they expect tool results as a single message.
+           *
+           * Here, the adopted policy is to adhere to the WhatsApp API, this is one message per part.
+           * A tool use/result is considered a part.
+           */
+
+          let parts: (Part & ToolInfo)[] = [];
+
+          const toolInfo = row.content.tool;
+
+          const agentTool = tools.find(
+            (t) =>
+              t.provider === toolInfo.provider &&
+              t.type === toolInfo.type &&
+              ("label" in toolInfo ? t.label === toolInfo.label : true) &&
+              t.name === toolInfo.name,
+          );
+
+          try {
+            if (!agentTool) {
+              throw new Error(
+                `Tool ${toolInfo.name} not found between available tools.`,
+              );
+            }
+
+            const ajv = new Ajv2020();
+            // Strip $schema since MCP SDK (via Zod) produces draft-07 schemas,
+            // but Ajv is imported as the 2020-12 build and rejects unknown drafts.
+            // deno-lint-ignore no-explicit-any
+            const { $schema: _, ...schema } = agentTool.inputSchema as any;
+
+            const args = JSON.parse(row.content.text);
+
+            // When JSON parsing is done, the message is converted to a data part.
+            row.content = {
+              version: "1",
+              task: row.content.task,
+              tool: toolInfo,
+              type: "data",
+              kind: "data",
+              data: args,
+            };
+
+            const valid = ajv.validate(schema, args);
+
+            if (!valid) {
+              throw new Error(
+                `Tool input validation failed: ${JSON.stringify(ajv.errors)}`,
+              );
+            }
+
+            switch (toolInfo.type) {
+              case "custom":
+              case "function": {
+                const result = await agentTool.implementation(args);
+
+                parts = [
+                  {
+                    tool: {
+                      ...toolInfo,
+                      event: "result" as const,
+                    },
+                    type: "data",
+                    kind: "data",
+                    data: result,
+                  },
+                ];
+
+                break;
+              }
+              case "mcp": {
+                const mcp = mcpServers.get(agentTool.label!);
+
+                if (!mcp) {
+                  throw new Error(`MCP server ${agentTool.label} not found.`);
+                }
+
+                parts = await callTool(mcp, row.content, context, client);
+
+                break;
+              }
+              case "http":
+              case "sql": {
+                const result = await agentTool.implementation(
+                  args,
+                  agentTool.config,
+                  context,
+                  client,
+                );
+
+                const part: DataPart & ToolInfo = {
                   tool: {
                     ...toolInfo,
                     event: "result" as const,
@@ -770,174 +816,144 @@ Deno.serve(async (req) => {
                   type: "data",
                   kind: "data",
                   data: result,
-                },
-              ];
+                };
 
-              break;
-            }
-            case "mcp": {
-              const mcp = mcpServers.get(agentTool.label!);
+                parts = [part];
 
-              if (!mcp) {
-                throw new Error(`MCP server ${agentTool.label} not found.`);
+                if (result.file_uri) {
+                  part.artifacts = [
+                    {
+                      type: "file",
+                      kind: "document",
+                      file: await getFileMetadata(client, result.file_uri),
+                    },
+                  ];
+                }
+
+                break;
               }
-
-              parts = await callTool(mcp, row.content, context, client);
-
-              break;
             }
-            case "http":
-            case "sql": {
-              const result = await agentTool.implementation(
-                args,
-                agentTool.config,
-                context,
-                client,
-              );
+          } catch (error) {
+            const errorMessage = (error as Error).message || String(error);
 
-              const part: DataPart & ToolInfo = {
+            log.warn("Tool error", { tool: toolInfo, error });
+
+            parts = [
+              {
                 tool: {
                   ...toolInfo,
+                  is_error: true,
                   event: "result" as const,
                 },
-                type: "data",
-                kind: "data",
-                data: result,
+                type: "text",
+                kind: "text",
+                text: errorMessage,
+              },
+            ];
+          }
+
+          // TODO: Mutating the response object is not the most recommended way to do this
+          // but it will be improved soon.
+          const taskId = row.content.task?.id || crypto.randomUUID();
+
+          for (const part of parts) {
+            const message = part.type === "file"
+              ? {
+                organization_id,
+                service: conv.service,
+                organization_address: conv.organization_address,
+                contact_address: conv.contact_address,
+                direction: "outgoing" as const,
+                agent_id: agent.id,
+                content: {
+                  version: "1" as const,
+                  task: { id: taskId },
+                  ...part,
+                } as OutgoingMessage,
+              }
+              : {
+                organization_id,
+                service: conv.service,
+                organization_address: conv.organization_address,
+                contact_address: conv.contact_address,
+                direction: "internal" as const,
+                agent_id: agent.id,
+                content: {
+                  version: "1" as const,
+                  task: { id: taskId },
+                  ...part,
+                } as InternalMessage,
               };
 
-              parts = [part];
-
-              if (result.file_uri) {
-                part.artifacts = [
-                  {
-                    type: "file",
-                    kind: "document",
-                    file: await getFileMetadata(client, result.file_uri),
-                  },
-                ];
-              }
-
-              break;
-            }
+            response.messages.push(message);
           }
-        } catch (error) {
-          const errorMessage = (error as Error).message || String(error);
+        }
 
-          log.warn("Tool error", { tool: toolInfo, error });
+        if (!toolUses.length) {
+          shouldContinue = false;
+        }
+      } catch (error) {
+        shouldContinue = false;
 
-          parts = [
-            {
-              tool: {
-                ...toolInfo,
-                is_error: true,
-                event: "result" as const,
-              },
+        log.error("Error in agent client", error as Error);
+
+        response.messages = [
+          {
+            organization_id,
+            service: conv.service,
+            organization_address: conv.organization_address,
+            contact_address: conv.contact_address,
+            direction: org.extra.error_messages_direction || "internal",
+            agent_id: agent.id,
+            content: {
+              version: "1" as const,
               type: "text",
               kind: "text",
-              text: errorMessage,
+              text: error instanceof Error ? error.message : String(error),
             },
-          ];
-        }
-
-        // TODO: Mutating the response object is not the most recommended way to do this
-        // but it will be improved soon.
-        const taskId = row.content.task?.id || crypto.randomUUID();
-
-        for (const part of parts) {
-          const message = part.type === "file"
-            ? {
-              organization_id,
-              service: conv.service,
-              organization_address: conv.organization_address,
-              contact_address: conv.contact_address,
-              direction: "outgoing" as const,
-              agent_id: agent.id,
-              content: {
-                version: "1" as const,
-                task: { id: taskId },
-                ...part,
-              } as OutgoingMessage,
-            }
-            : {
-              organization_id,
-              service: conv.service,
-              organization_address: conv.organization_address,
-              contact_address: conv.contact_address,
-              direction: "internal" as const,
-              agent_id: agent.id,
-              content: {
-                version: "1" as const,
-                task: { id: taskId },
-                ...part,
-              } as InternalMessage,
-            };
-
-          response.messages.push(message);
-        }
+          },
+        ];
       }
 
-      if (!toolUses.length) {
-        shouldContinue = false;
-      }
-    } catch (error) {
-      shouldContinue = false;
+      // STORE CURRENT ITERATION MESSAGES
 
-      log.error("Error in agent client", error as Error);
+      if (response.messages?.length) {
+        log.info("Agent response", response.messages.at(-1)?.content);
 
-      response.messages = [
-        {
-          organization_id,
-          service: conv.service,
+        const output_messages = response.messages.map((message, index) => ({
+          ...message,
+          // Make sure the messages have the correct organization_address and contact_address
+          organization_id: conv.organization_id,
+          conversation_id: conv.id,
           organization_address: conv.organization_address,
           contact_address: conv.contact_address,
-          direction: org.extra.error_messages_direction || "internal",
-          agent_id: agent.id,
-          content: {
-            version: "1" as const,
-            type: "text",
-            kind: "text",
-            text: error instanceof Error ? error.message : String(error),
-          },
-        },
-      ];
-    }
+          // Disambiguate by milliseconds index to ensure the insertion order.
+          timestamp: new Date(Date.now() + index).toISOString(),
+        }));
 
-    // STORE CURRENT ITERATION MESSAGES
+        try {
+          // Insert and select the inserted messages
+          const { data: inserted_messages } = await client
+            .from("messages")
+            .insert(output_messages)
+            .select()
+            .order("timestamp")
+            .throwOnError();
 
-    if (response.messages?.length) {
-      log.info("Agent response", response.messages.at(-1)?.content);
-
-      const output_messages = response.messages.map((message, index) => ({
-        ...message,
-        // Make sure the messages have the correct organization_address and contact_address
-        organization_id: conv.organization_id,
-        conversation_id: conv.id,
-        organization_address: conv.organization_address,
-        contact_address: conv.contact_address,
-        // Disambiguate by milliseconds index to ensure the insertion order.
-        timestamp: new Date(Date.now() + index).toISOString(),
-      }));
-
-      try {
-        // Insert and select the inserted messages
-        const { data: inserted_messages } = await client
-          .from("messages")
-          .insert(output_messages)
-          .select()
-          .order("timestamp")
-          .throwOnError();
-
-        // Append generated messages to the context
-        messages.push(...inserted_messages);
-      } catch (storageError) {
-        log.error("Failed to store agent response", storageError as Error);
-        shouldContinue = false;
+          // Append generated messages to the context
+          messages.push(...inserted_messages);
+        } catch (storageError) {
+          log.error("Failed to store agent response", storageError as Error);
+          shouldContinue = false;
+        }
       }
     }
+  } finally {
+    clearInterval(typingInterval);
+    await Promise.allSettled(
+      [...mcpServers.values()].map((server) => server.client.close()),
+    );
   }
-
-  // TODO: take care of the typing interval corner cases
-  clearInterval(typingInterval);
 
   // STORE RESPONSE
 

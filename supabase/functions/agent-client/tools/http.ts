@@ -40,7 +40,7 @@
  */
 
 import * as z from "zod";
-import ky from "ky";
+import ky, { HTTPError, type Options } from "ky";
 import { contextHeaders, type RequestContext } from "../protocols/base.ts";
 import type { LocalHTTPToolConfig } from "../../_shared/supabase.ts";
 import type { ToolDefinition } from "./base.ts";
@@ -68,6 +68,46 @@ export const RequestToolOutputSchema = z.union([
   }),
 ]);
 
+/**
+ * Whether the configured URL admits the URL: "https://host/path/*" admits that
+ * origin at that path or below it, any other value that URL alone. Both are
+ * parsed, so another host that spells the same start
+ * ("https://host.attacker.com", "https://host@attacker.com"), a sibling path
+ * ("https://host/path-admin") or a climb out of it ("https://host/path/../x")
+ * does not pass.
+ */
+function admits(pattern: string, url: URL): boolean {
+  try {
+    if (!pattern.endsWith("/*")) return url.href === new URL(pattern).href;
+
+    const base = new URL(pattern.slice(0, -1));
+    return url.origin === base.origin &&
+      (url.pathname.startsWith(base.pathname) ||
+        url.pathname === base.pathname.slice(0, -1));
+  } catch {
+    return false;
+  }
+}
+
+const REDIRECTS = [301, 302, 303, 307, 308];
+
+/** As many as fetch follows. */
+const MAX_REDIRECTS = 20;
+
+/** One request: a redirect comes back as the response, unfollowed. */
+async function send(url: URL, options: Options): Promise<Response> {
+  try {
+    return await ky(url, { ...options, redirect: "manual", retry: 0 });
+  } catch (error) {
+    if (
+      error instanceof HTTPError && REDIRECTS.includes(error.response.status)
+    ) {
+      return error.response;
+    }
+    throw error;
+  }
+}
+
 export async function requestToolImplementation(
   input: z.infer<typeof RequestToolInputSchema>,
   config: LocalHTTPToolConfig["config"],
@@ -75,26 +115,32 @@ export async function requestToolImplementation(
 ): Promise<z.infer<typeof RequestToolOutputSchema>> {
   // TODO: $context.conversation.contact_address value-like replacement
 
-  // Security check: URL restriction
-  if (config.url) {
-    if (config.url.endsWith("/*")) {
-      const baseUrl = config.url.slice(0, -2);
-      if (!input.url.startsWith(baseUrl)) {
-        return {
-          status: 403,
-          isError: true,
-          message: `URL not allowed. Must start with ${baseUrl}`,
-        };
-      }
-    } else {
-      if (input.url !== config.url) {
-        return {
-          status: 403,
-          isError: true,
-          message: `URL not allowed. Must match ${config.url}`,
-        };
-      }
+  let url: URL;
+  try {
+    url = new URL(input.url);
+    if (
+      !["https:", "http:"].includes(url.protocol) || url.username ||
+      url.password
+    ) {
+      throw new Error("Unsupported URL");
     }
+  } catch {
+    return {
+      status: 400,
+      isError: true,
+      message: "Invalid HTTP URL",
+    };
+  }
+
+  // Security check: URL restriction. The request goes to the URL checked.
+  if (config.url && !admits(config.url, url)) {
+    return {
+      status: 403,
+      isError: true,
+      message: config.url.endsWith("/*")
+        ? `URL not allowed. Must be under ${config.url.slice(0, -1)}`
+        : `URL not allowed. Must match ${config.url}`,
+    };
   }
 
   // Security check: Method restriction
@@ -110,7 +156,10 @@ export async function requestToolImplementation(
     }
   }
 
-  const response = await ky(input.url, {
+  // Redirects are followed here, each checked as the URL was: the configured
+  // headers go only where the tool admits.
+  let target = url;
+  let options: Options = {
     method: input.method,
     headers: {
       ...contextHeaders(context),
@@ -118,7 +167,68 @@ export async function requestToolImplementation(
       ...config.headers,
     },
     json: input.body,
-  });
+  };
+  let response = await send(target, options);
+
+  for (let hops = 1; REDIRECTS.includes(response.status); hops++) {
+    const location = response.headers.get("location");
+    if (!location) break;
+
+    const next = new URL(location, target);
+    await response.body?.cancel();
+    if (
+      !["https:", "http:"].includes(next.protocol) || next.username ||
+      next.password
+    ) {
+      return {
+        status: 403,
+        isError: true,
+        message: "Redirect URL not allowed",
+      };
+    }
+
+    if (hops > MAX_REDIRECTS) {
+      return {
+        status: response.status,
+        isError: true,
+        message: `More than ${MAX_REDIRECTS} redirects`,
+      };
+    }
+
+    if (config.url && !admits(config.url, next)) {
+      return {
+        status: 403,
+        isError: true,
+        message: `Redirected to ${next.href}, which is not allowed`,
+      };
+    }
+
+    // Another origin (only a tool without a URL restriction gets there) gets
+    // neither the configured headers nor the conversation's.
+    if (next.origin !== target.origin) {
+      options = { ...options, headers: {} };
+    }
+
+    // As fetch does: a 303, or a 301/302 after a POST, goes on as a GET.
+    if (
+      response.status === 303 ||
+      (response.status <= 302 && options.method === "POST")
+    ) {
+      options = { ...options, method: "GET", json: undefined };
+    }
+
+    target = next;
+    if (
+      config.methods?.length && !config.methods.includes(String(options.method))
+    ) {
+      return {
+        status: 403,
+        isError: true,
+        message: "Redirect method not allowed",
+      };
+    }
+    response = await send(target, options);
+  }
 
   if (!response.ok) {
     return {

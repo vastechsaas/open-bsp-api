@@ -1,41 +1,32 @@
 /**
- * SQL tool
+ * SQL tools
+ *
+ * A `sql` entry in an agent's tools (LocalSQLToolConfig) connects it to an
+ * external database:
  *
  * {
  *   "provider": "local",
  *   "type": "sql",
- *   "database_label": "my_database",
- *   "driver": "postgres",
- *   "host": "localhost",
- *   "username": "my_user",
+ *   "label": "my_database",
+ *   "config": {
+ *     "driver": "postgres", // or "mysql"
+ *     "host": "db.example.com",
+ *     "port": 5432,
+ *     "user": "agent_reader",
+ *     "password": "…",
+ *     "database": "app"
+ *   }
  * }
  *
- * This tool inherits from the base SQL tool. It makes tools based on SQL queries.
- * Instead of accepting a raw SQL query, it accepts parameters.
+ * or, for libsql/Turso: "config": { "driver": "libsql", "url": "libsql://…",
+ * "token": "…" }.
  *
- * Functions has access to the context object internally. References to the context object such as
- * the organization address could be expressed as "$context.conversation.organization_address" in the SQL query.
- *
- * {
- *   "database_label": "my_database", // DB config to use
- *   "name": "get_user_by_organization_address",
- *   "description": "Get a user by organization address",
- *   "input": {
- *     "type": "object",
- *     "properties": {
- *       "name": {
- *         "type": "string",
- *         "description": "The name of the user"
- *       }
- *     },
- *     "required": ["name"]
- *   }, // Will be used as JSON schema for the tool input.
- *   "query": "
- *     SELECT * FROM users
- *     WHERE organization_address = '$context.conversation.organization_address'
- *     AND name = '$input.name'
- *   "
- * }
+ * Every SQL entry gives the agent the whole SQLTools set, labeled with the
+ * entry's label: getDbSchema, executeSql, bulkInsert, selectAsCsv and
+ * sampleTableRows. executeSql and selectAsCsv run the SQL the model writes,
+ * as written: there are no parameterised or templated queries. The model
+ * answers contacts, so give the connection a database user whose grants are
+ * no wider than what any contact may cause it to do.
  */
 
 import * as z from "zod";
@@ -50,6 +41,12 @@ import { downloadFromStorage, uploadToStorage } from "../../_shared/media.ts";
 
 // Type definitions
 type Driver = "postgres" | "mysql" | "libsql";
+
+export function quoteSQLIdentifier(identifier: string, driver: Driver) {
+  return driver === "mysql"
+    ? "`" + identifier.replaceAll("`", "``") + "`"
+    : '"' + identifier.replaceAll('"', '""') + '"';
+}
 
 type DBSchema = {
   sql_dialect: "postgres" | "mysql" | "sqlite";
@@ -107,10 +104,16 @@ type ForeignKeyConstraintDef = {
 
 // Schema definitions
 
+// When true, every statement runs in a read-only transaction and bulkInsert
+// is refused. A guardrail against an agent being talked into writing; the
+// security boundary is still a database user granted read access only.
+const ReadOnlySchema = z.boolean().optional();
+
 export const LibSQLConfigSchema = z.object({
   driver: z.literal("libsql"),
   url: z.string(),
   token: z.string().optional(),
+  read_only: ReadOnlySchema,
 });
 type LibSQLConfig = z.infer<typeof LibSQLConfigSchema>;
 
@@ -121,6 +124,7 @@ export const SQLConfigSchema = z.object({
   user: z.string().optional(),
   password: z.string().optional(),
   database: z.string().optional(),
+  read_only: ReadOnlySchema,
 });
 type SQLConfig = z.infer<typeof SQLConfigSchema>;
 
@@ -438,6 +442,7 @@ function getPostgresEnumsQuery(quotedSchemas: string) {
 
 class BaseClient {
   driver: Driver;
+  readOnly: boolean;
   quotedSchemas: string = "";
 
   private getQuotedSchemas(schemas: string[]): string {
@@ -458,6 +463,7 @@ class BaseClient {
 
   constructor(config: LocalSQLToolConfig["config"]) {
     this.driver = config.driver;
+    this.readOnly = config.read_only === true;
 
     this.setSchemas();
   }
@@ -499,8 +505,14 @@ class BaseClient {
     return Promise.reject(new Error("Not implemented"));
   }
 
+  // An embedded quote is doubled, so the identifier cannot close its quotes.
   quoteIdentifier(identifier: string): string {
-    return '"' + identifier + '"';
+    return quoteSQLIdentifier(identifier, this.driver!);
+  }
+
+  /** Bind-parameter placeholder for the 1-based position `n`. */
+  placeholder(_n: number): string {
+    return "?";
   }
 
   sanitizeIdentifier(identifier: string): string {
@@ -528,6 +540,11 @@ class PostgresClient extends BaseClient {
       user: config.user,
       password: config.password,
       database: config.database,
+      // Read-only also as the session default, so a COMMIT smuggled into the
+      // query does not leave the statements after it free to write.
+      ...(this.readOnly && {
+        connection: { default_transaction_read_only: true },
+      }),
     };
     this.conn = postgres(connectionConfig);
   }
@@ -536,14 +553,30 @@ class PostgresClient extends BaseClient {
     query: string,
     args?: unknown[],
   ): Promise<T[]> {
-    return await this.conn.unsafe(
-      query,
-      args as postgres.ParameterOrJSON<never>[],
-    );
+    const params = args as postgres.ParameterOrJSON<never>[];
+
+    if (this.readOnly) {
+      // postgres.js sends a query without parameters through the simple
+      // protocol, which runs several statements: `SET … ; COMMIT; INSERT …`
+      // would end the read-only transaction and write after it. The extended
+      // protocol takes a single statement.
+      const extended = { simple: false } as postgres.UnsafeQueryOptions;
+      return await this.conn.begin(
+        "read only",
+        (sql) => sql.unsafe(query, params ?? [], extended),
+      ) as T[];
+    }
+
+    return await this.conn.unsafe(query, params);
   }
 
   override async close() {
     return await this.conn.end();
+  }
+
+  // postgres.js `unsafe` only binds numbered parameters.
+  override placeholder(n: number): string {
+    return `$${n}`;
   }
 
   override async constraints(): Promise<ConstraintRow[]> {
@@ -592,8 +625,23 @@ class MySQLClient extends BaseClient {
     query: string,
     args?: unknown[],
   ): Promise<T[]> {
+    const conn = await this.conn;
+
+    if (this.readOnly) {
+      // Rejects DML. MySQL commits implicitly before DDL, so a read-only
+      // transaction cannot stop DDL; that takes a read-only database user.
+      await conn.query("START TRANSACTION READ ONLY");
+      try {
+        // @ts-ignore Connection does have a query method
+        const [results, _fields] = await conn.query(query, args);
+        return results as T[];
+      } finally {
+        await conn.query("ROLLBACK");
+      }
+    }
+
     // @ts-ignore Connection does have a query method
-    const [results, _fields] = await (await this.conn).query(query, args);
+    const [results, _fields] = await conn.query(query, args);
     return results as T[];
   }
 
@@ -624,7 +672,7 @@ class MySQLClient extends BaseClient {
   }
 
   override quoteIdentifier(identifier: string): string {
-    return "`" + identifier + "`";
+    return quoteSQLIdentifier(identifier, "mysql");
   }
 }
 
@@ -646,6 +694,20 @@ class LibSQLClient extends BaseClient {
     query: string,
     args?: unknown[],
   ): Promise<T[]> {
+    if (this.readOnly) {
+      // A "read" transaction rejects any statement that writes.
+      const tx = await this.conn.transaction("read");
+      try {
+        const result = await tx.execute({
+          sql: query,
+          args: (args ?? []) as libsql.InArgs,
+        });
+        return result.rows as T[];
+      } finally {
+        tx.close();
+      }
+    }
+
     const result = await this.conn.execute(query, args as libsql.InArgs);
     return result.rows as T[];
   }
@@ -740,7 +802,7 @@ class LibSQLClient extends BaseClient {
 
 // Factory function to create the appropriate client
 
-function createDBClient(config: SQLToolConfig): BaseClient {
+export function createDBClient(config: SQLToolConfig): BaseClient {
   switch (config.driver) {
     case "postgres":
       return new PostgresClient(config);
@@ -1002,6 +1064,10 @@ export async function bulkInsertImplementation(
   _context: RequestContext,
   supabaseClient: SupabaseClient,
 ): Promise<z.infer<typeof BulkInsertOutputSchema>> {
+  if (config.read_only) {
+    throw new Error("This database is configured as read-only");
+  }
+
   const client = createDBClient(config);
 
   const file = await downloadFromStorage(supabaseClient, input.file_uri);
@@ -1037,6 +1103,17 @@ export async function bulkInsertImplementation(
     throw new Error(
       `Number of types in 'types' must match the number of columns in 'columns' or the number of columns in the CSV file`,
     );
+  }
+
+  // Types are spliced into CREATE TABLE as-is, so only a plain type name is
+  // accepted: words, an optional (precision[, scale]) and an optional [].
+  const typePattern =
+    /^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*(\s*\(\s*\d+(\s*,\s*\d+)?\s*\))?(\[\])?$/;
+
+  for (const type of input.types ?? []) {
+    if (!typePattern.test(type.trim())) {
+      throw new Error(`Unsupported column type '${type}'`);
+    }
   }
 
   const target: string[] = [];
@@ -1080,12 +1157,17 @@ export async function bulkInsertImplementation(
 
   const values = csv.map((row) => source.map((col) => row[col] || null));
 
+  let param = 0;
+
   const insertQuery = `
     INSERT INTO ${table} (${target.map(client.quoteIdentifier).join(", ")})
     VALUES
       ${
     csv
-      .map((_row) => "(" + source.map((_col) => "?").join(", ") + ")")
+      .map((_row) =>
+        "(" + source.map((_col) => client.placeholder(++param)).join(", ") +
+        ")"
+      )
       .join(",\n      ")
   }
     ;
