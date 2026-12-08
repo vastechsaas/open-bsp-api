@@ -80,6 +80,7 @@ end; $$;
 create function public.ingest_whatsapp_web_batch(p_pairing_id uuid,p_batch jsonb)
 returns integer language plpgsql security definer set search_path to '' as $$
 declare a public.whatsapp_web_accounts; item jsonb; peer text; external text; incoming boolean; total integer:=0; content jsonb; stamp timestamptz; receipt jsonb;
+  canonical_id uuid; latest_mapping public.chatbot_node_conversations;
 begin
   select * into a from public.whatsapp_web_accounts where pairing_id=p_pairing_id;
   if not found or a.phone_number is distinct from p_batch->>'organization_address' then raise exception 'Unknown session' using errcode='42501'; end if;
@@ -108,10 +109,30 @@ begin
     perform pg_advisory_xact_lock(hashtextextended(a.address||':'||peer,158));
     insert into public.contacts_addresses(organization_id,service,address,extra)
       values(a.organization_id,'whatsapp-web','whatsapp-web:'||peer,jsonb_strip_nulls(jsonb_build_object('name',coalesce(item->>'conversation_name',item->>'sender_name'),'phone_number',case when peer not like '%@lid' then peer end))) on conflict(organization_id,address) do update set extra=excluded.extra;
-    insert into public.messages(organization_id,service,organization_address,contact_address,external_id,direction,content,status,timestamp)
+    canonical_id:=null;
+    select * into latest_mapping from public.chatbot_node_conversations n where n.organization_id=a.organization_id
+      and n.organization_address=a.address and n.episode_number is not null
+      and exists(select 1 from public.conversations c where c.id=n.conversation_id and c.contact_address='whatsapp-web:'||peer)
+      order by n.episode_number desc limit 1;
+    if found then
+      -- QR history is canonical before Node intake. Never move an old message
+      -- between conversations or relax the generic immutable-message trigger.
+      canonical_id:=latest_mapping.conversation_id;
+      if incoming and latest_mapping.state='closed' then
+        select id into canonical_id from public.conversations c where c.organization_id=a.organization_id
+          and c.organization_address=a.address and c.contact_address='whatsapp-web:'||peer and c.status='active'
+          and not exists(select 1 from public.chatbot_node_conversations n where n.organization_id=a.organization_id and n.conversation_id=c.id)
+          order by c.created_at desc,c.id desc limit 1;
+        if canonical_id is null then
+          insert into public.conversations(organization_id,service,organization_address,contact_address)
+            values(a.organization_id,'whatsapp-web',a.address,'whatsapp-web:'||peer) returning id into canonical_id;
+        end if;
+      end if;
+    end if;
+    insert into public.messages(organization_id,service,organization_address,contact_address,external_id,direction,content,status,timestamp,conversation_id)
       values(a.organization_id,'whatsapp-web',a.address,'whatsapp-web:'||peer,external,
         case when incoming then 'incoming'::public.direction else 'outgoing'::public.direction end,content,
-        case when incoming then jsonb_build_object('pending',stamp) else coalesce(item->'status',jsonb_build_object('sent',stamp))-'pending' end,stamp)
+        case when incoming then jsonb_build_object('pending',stamp) else coalesce(item->'status',jsonb_build_object('sent',stamp))-'pending' end,stamp,canonical_id)
       on conflict(external_id) do nothing;
     total:=total+1;
   end loop;
@@ -137,7 +158,8 @@ begin
   select * into d from public.whatsapp_web_dispatches where message_id=m.id for update;
   if found and (d.phase not in ('prepared','deferred') or d.next_attempt_at>clock_timestamp() or (d.phase='prepared' and d.lease_until>clock_timestamp())) then return null; end if;
   if not public.is_organization_active(m.organization_id) or a.logout_pending or not exists(select 1 from public.organizations_addresses where organization_id=a.organization_id and address=a.address and status='connected') then raise exception 'Account disconnected or organization inactive'; end if;
-  if not exists(select 1 from public.agents where id=m.agent_id and organization_id=m.organization_id and not ai and coalesce(extra#>>'{invitation,status}','accepted')='accepted' and extra->>'role' in ('owner','admin','supervisor','member','agent')) then raise exception 'Manual human sender required'; end if;
+  if not exists(select 1 from public.agents where id=m.agent_id and organization_id=m.organization_id and not ai and coalesce(extra#>>'{invitation,status}','accepted')='accepted' and extra->>'role' in ('owner','admin','supervisor','member','agent'))
+    and not public.is_authorized_whatsapp_web_bot_message(m.id) then raise exception 'Authorized human or bound runtime sender required'; end if;
   if exists(select 1 from public.contacts_addresses where organization_id=m.organization_id and address=m.contact_address and status='blocked') then raise exception 'Contact blocked'; end if;
   insert into public.whatsapp_web_dispatches(message_id,organization_id,address,account_revision)
     values(m.id,m.organization_id,m.organization_address,a.control_revision)
@@ -155,7 +177,8 @@ begin
   select * into a from public.whatsapp_web_accounts where organization_id=d.organization_id and address=d.address;
   if not found then return false; end if;
   if a.control_revision<>d.account_revision or a.logout_pending or not public.is_organization_active(a.organization_id) or not exists(select 1 from public.organizations_addresses where organization_id=a.organization_id and address=a.address and status='connected') then return false; end if;
-  if not exists(select 1 from public.messages m join public.agents g on g.id=m.agent_id and g.organization_id=m.organization_id where m.id=p_message_id and m.status->>'pending' is not null and not g.ai and coalesce(g.extra#>>'{invitation,status}','accepted')='accepted' and g.extra->>'role' in ('owner','admin','supervisor','member','agent') and not exists(select 1 from public.contacts_addresses c where c.organization_id=m.organization_id and c.address=m.contact_address and c.status='blocked')) then return false; end if;
+  if not exists(select 1 from public.messages m join public.agents g on g.id=m.agent_id and g.organization_id=m.organization_id where m.id=p_message_id and m.status->>'pending' is not null and not g.ai and coalesce(g.extra#>>'{invitation,status}','accepted')='accepted' and g.extra->>'role' in ('owner','admin','supervisor','member','agent') and not exists(select 1 from public.contacts_addresses c where c.organization_id=m.organization_id and c.address=m.contact_address and c.status='blocked'))
+    and not public.is_authorized_whatsapp_web_bot_message(p_message_id) then return false; end if;
   update public.whatsapp_web_dispatches set phase='submitting',lease_until=clock_timestamp()+interval '2 minutes'
     where message_id=p_message_id and phase='prepared' and lease_until>clock_timestamp();
   return found;

@@ -22,6 +22,9 @@ export function nodeBridgeConnection(organizationId: string, address: string) {
       )
       : {};
   const connections = z.record(z.string(), connectionSchema).parse({
+    ...(Deno.env.get("WHATSAPP_WEB_CHATBOT_ENABLED") === "true"
+      ? JSON.parse(Deno.env.get("NODE_WHATSAPP_WEB_CONNECTIONS") ?? "{}")
+      : {}),
     ...accountConnections,
     ...JSON.parse(Deno.env.get("NODE_CHATBOT_CONNECTIONS") ?? "{}"),
   });
