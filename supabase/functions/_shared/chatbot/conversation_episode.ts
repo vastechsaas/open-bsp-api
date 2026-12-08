@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createUnsecureClient } from "../supabase.ts";
+import { linkedDeviceBotEnabled } from "./linked_device.ts";
 
 export const episodeSchema = z.object({
   node_conversation_id: z.string().regex(/^\d+$/),
@@ -7,7 +8,11 @@ export const episodeSchema = z.object({
   previous_node_conversation_id: z.string().regex(/^\d+$/).optional(),
 }).strict();
 
-export function conversationEpisodesEnabled(organizationId: string) {
+export function conversationEpisodesEnabled(
+  organizationId: string,
+  address?: string,
+) {
+  if (address && linkedDeviceBotEnabled(organizationId, address)) return true;
   return Deno.env.get("NODE_CONVERSATION_EPISODES_ENABLED") === "true" &&
     (Deno.env.get("NODE_CONVERSATION_EPISODE_ORGANIZATIONS") ?? "").split(",")
       .includes(organizationId);
@@ -21,7 +26,7 @@ export async function resolveConversationEpisode(
 ) {
   // Once enrolled, existing mappings must remain routable during rollback.
   const client = createUnsecureClient();
-  if (!conversationEpisodesEnabled(organizationId)) {
+  if (!conversationEpisodesEnabled(organizationId, address)) {
     const { data } = await client.from("chatbot_node_conversations").select(
       "episode_number",
     )

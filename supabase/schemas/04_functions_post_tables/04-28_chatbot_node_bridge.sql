@@ -82,12 +82,16 @@ declare
   binding public.chatbot_node_bridges;
 begin
   perform 1 from public.organizations_addresses where organization_id = p_organization_id
-    and address = p_address and service = 'whatsapp' for update;
+    and address = p_address and (service = 'whatsapp' or (service='whatsapp-web'
+      and exists(select 1 from public.whatsapp_web_bot_accounts w where w.organization_id=p_organization_id
+        and w.address=p_address and w.node_company_id=p_company_id))) for update;
   if not found then raise exception 'WhatsApp number not found' using errcode = 'P0002'; end if;
   select * into operation from public.chatbot_node_operations where request_id = p_request_id;
   if found then
     if operation.organization_id <> p_organization_id or operation.organization_address <> p_address
-      or operation.action <> p_action or operation.payload <> p_payload then
+      or operation.action <> p_action or (case when p_address like 'whatsapp-web:%'
+        then operation.payload-'account_revision'-'generation'<>p_payload-'account_revision'-'generation'
+        else operation.payload<>p_payload end) then
       raise exception 'request ID cannot be reused with different data' using errcode = '23514';
     end if;
     return operation;
@@ -110,6 +114,10 @@ begin
       and v.flow_id = (p_payload->>'source_flow_id')::uuid and v.status = 'published' and f.status = 'active') then
       raise exception 'published tenant flow not found' using errcode = '23514';
     end if;
+  end if;
+  if p_address like 'whatsapp-web:%' then
+    p_payload:=p_payload||(select jsonb_build_object('account_revision',revision::text,'generation',generation::text)
+      from public.whatsapp_web_bot_accounts where organization_id=p_organization_id and address=p_address);
   end if;
   insert into public.chatbot_node_bridges(organization_id, organization_address, node_company_id)
     values(p_organization_id, p_address, p_company_id) on conflict do nothing;
@@ -141,6 +149,13 @@ begin
   if not found then raise exception 'operation not found' using errcode = 'P0002'; end if;
   if operation.phase <> p_phase or operation.status = 'succeeded' then return operation; end if;
   if operation.status not in ('in_flight', 'reconciling') then raise exception 'operation is not outstanding' using errcode = '23514'; end if;
+  if operation.organization_address like 'whatsapp-web:%' and not exists(select 1 from public.whatsapp_web_bot_accounts
+    where organization_id=operation.organization_id and address=operation.organization_address
+      and revision::text=operation.payload->>'account_revision' and generation::text=operation.payload->>'generation') then
+    update public.chatbot_node_operations set status='failed',last_error='Superseded by linked-device account state',next_attempt_at=null
+      where request_id=p_request_id returning * into operation;
+    return operation;
+  end if;
   if operation.conversation_id is not null then
     perform public.apply_node_conversation_lifecycle(operation.organization_id, operation.organization_address,
       operation.payload->>'node_conversation_id', (select contact_address from public.conversations where id = operation.conversation_id),
@@ -222,7 +237,11 @@ begin
     insert into public.chatbot_node_operations(request_id, organization_id, organization_address, action, phase, payload)
       values(operation_id, binding.organization_id, binding.organization_address,
         case when new.status = 'archived' then 'suspend' else 'restore' end,
-        case when new.status = 'archived' then 'suspend' else 'restore' end, '{}');
+        case when new.status = 'archived' then 'suspend' else 'restore' end,
+        case when binding.organization_address like 'whatsapp-web:%' then
+          (select jsonb_build_object('account_revision',revision::text,'generation',generation::text)
+            from public.whatsapp_web_bot_accounts where organization_id=binding.organization_id and address=binding.organization_address)
+          else '{}'::jsonb end);
     update public.chatbot_node_bridges set sync_status = 'pending', request_id = operation_id,
       engine = 'transitioning', updated_at = now()
       where organization_id = binding.organization_id and organization_address = binding.organization_address;

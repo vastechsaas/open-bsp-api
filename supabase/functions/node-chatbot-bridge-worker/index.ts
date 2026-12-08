@@ -3,6 +3,10 @@ import { createUnsecureClient } from "../_shared/supabase.ts";
 import { processNodeBridgeOperation } from "../_shared/chatbot/node_bridge_processor.ts";
 import { boundedWork } from "../_shared/chatbot/bounded_work.ts";
 import { reconcileWhatsAppAccounts } from "../_shared/chatbot/whatsapp_account_sync.ts";
+import {
+  processLinkedDeviceControls,
+  processLinkedDeviceInputs,
+} from "../_shared/chatbot/linked_device_worker.ts";
 
 Deno.serve(async (request) => {
   const serviceKey = Deno.env.get("EDGE_FUNCTIONS_TOKEN") ||
@@ -17,6 +21,7 @@ Deno.serve(async (request) => {
     return Response.json({ disabled: true });
   }
   await reconcileWhatsAppAccounts();
+  await processLinkedDeviceControls();
   let query = createUnsecureClient().from(
     "chatbot_node_operations",
   ).select("request_id")
@@ -43,5 +48,6 @@ Deno.serve(async (request) => {
       results.push({ request_id: operation.request_id, processed: false });
     }
   });
+  await processLinkedDeviceInputs();
   return Response.json({ results });
 });

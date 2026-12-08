@@ -287,7 +287,12 @@ export async function reconcileWhatsAppAccounts() {
   const { data: bridges } = await client.from("chatbot_node_bridges").select(
     "organization_id,organization_address,account_revision,account_sync_status",
   )
-    .neq("engine", "native").order("account_checked_at", { nullsFirst: true })
+    .neq("engine", "native").not(
+      "organization_address",
+      "like",
+      "whatsapp-web:%",
+    )
+    .order("account_checked_at", { nullsFirst: true })
     .limit(5);
   await boundedWork(
     bridges ?? [],

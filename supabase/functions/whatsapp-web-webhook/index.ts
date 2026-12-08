@@ -2,6 +2,10 @@ import { Hono } from "jsr:@hono/hono";
 import { HTTPException } from "jsr:@hono/hono/http-exception";
 import { createUnsecureClient, type Json } from "../_shared/supabase.ts";
 import { MAX_STORAGE_UPLOAD_SIZE, uploadToStorage } from "../_shared/media.ts";
+import { linkedDeviceBotEnabled } from "../_shared/chatbot/linked_device.ts";
+import { processLinkedDeviceInputs } from "../_shared/chatbot/linked_device_worker.ts";
+
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 import {
   bearerMatches,
   boundedBody,
@@ -78,6 +82,34 @@ app.post(prefix + "/whatsapp-web-webhook", async (c) => {
     p_pairing_id: row.id,
     p_batch: batch as Json,
   }).throwOnError();
+  if (
+    linkedDeviceBotEnabled(
+      row.organization_id,
+      `whatsapp-web:${row.phone_number}`,
+    )
+  ) {
+    const ids = (batch.messages ?? []).map((m: { external_id?: string }) =>
+      m.external_id
+    ).filter((id: unknown): id is string => typeof id === "string").slice(
+      0,
+      50,
+    );
+    const wake = async () => {
+      if (!ids.length) return;
+      const { data } = await createUnsecureClient().from("messages").select(
+        "id",
+      )
+        .eq("organization_id", row.organization_id).eq(
+          "organization_address",
+          `whatsapp-web:${row.phone_number}`,
+        )
+        .in("external_id", ids).limit(50).throwOnError();
+      await processLinkedDeviceInputs((data ?? []).map((m) => m.id));
+    };
+    if (typeof EdgeRuntime !== "undefined") {
+      EdgeRuntime.waitUntil(wake().catch(() => {}));
+    } else await wake();
+  }
   return c.json({ accepted: true });
 });
 app.post(prefix + "/whatsapp-web-webhook/media", async (c) => {

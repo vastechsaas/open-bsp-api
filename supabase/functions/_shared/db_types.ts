@@ -4139,6 +4139,188 @@ export type Database = {
           },
         ]
       }
+      whatsapp_web_bot_accounts: {
+        Row: {
+          acknowledged_revision: number
+          address: string
+          checked_at: string
+          configuration_request_id: string
+          connected: boolean
+          enabled: boolean
+          generation: string
+          node_company_id: string
+          organization_id: string
+          revision: number
+          updated_at: string
+        }
+        Insert: {
+          acknowledged_revision?: number
+          address: string
+          checked_at?: string
+          configuration_request_id: string
+          connected?: boolean
+          enabled?: boolean
+          generation: string
+          node_company_id: string
+          organization_id: string
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          acknowledged_revision?: number
+          address?: string
+          checked_at?: string
+          configuration_request_id?: string
+          connected?: boolean
+          enabled?: boolean
+          generation?: string
+          node_company_id?: string
+          organization_id?: string
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_web_bot_accounts_organization_id_address_fkey"
+            columns: ["organization_id", "address"]
+            isOneToOne: true
+            referencedRelation: "whatsapp_web_accounts"
+            referencedColumns: ["organization_id", "address"]
+          },
+        ]
+      }
+      whatsapp_web_bot_jobs: {
+        Row: {
+          address: string
+          attempts: number
+          connected: boolean
+          created_at: string
+          generation: string
+          id: string
+          kind: string
+          last_error: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          organization_id: string
+          reset_session: boolean
+          result: Json | null
+          revision: number
+          source_message_id: string | null
+          status: string
+        }
+        Insert: {
+          address: string
+          attempts?: number
+          connected: boolean
+          created_at?: string
+          generation: string
+          id?: string
+          kind: string
+          last_error?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          organization_id: string
+          reset_session?: boolean
+          result?: Json | null
+          revision: number
+          source_message_id?: string | null
+          status?: string
+        }
+        Update: {
+          address?: string
+          attempts?: number
+          connected?: boolean
+          created_at?: string
+          generation?: string
+          id?: string
+          kind?: string
+          last_error?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          organization_id?: string
+          reset_session?: boolean
+          result?: Json | null
+          revision?: number
+          source_message_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_web_bot_jobs_organization_id_address_fkey"
+            columns: ["organization_id", "address"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_web_bot_accounts"
+            referencedColumns: ["organization_id", "address"]
+          },
+          {
+            foreignKeyName: "whatsapp_web_bot_jobs_source_message_id_fkey"
+            columns: ["source_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_web_bot_outputs: {
+        Row: {
+          address: string
+          created_at: string
+          generation: string
+          kind: string
+          message_id: string
+          node_conversation_id: string
+          node_dispatch_id: string
+          organization_id: string
+          ownership_revision: string
+          payload_hash: string
+          request_id: string
+          revision: number
+        }
+        Insert: {
+          address: string
+          created_at?: string
+          generation: string
+          kind?: string
+          message_id: string
+          node_conversation_id: string
+          node_dispatch_id: string
+          organization_id: string
+          ownership_revision: string
+          payload_hash: string
+          request_id: string
+          revision: number
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          generation?: string
+          kind?: string
+          message_id?: string
+          node_conversation_id?: string
+          node_dispatch_id?: string
+          organization_id?: string
+          ownership_revision?: string
+          payload_hash?: string
+          request_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_web_bot_outputs_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_web_bot_outputs_organization_id_address_fkey"
+            columns: ["organization_id", "address"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_web_bot_accounts"
+            referencedColumns: ["organization_id", "address"]
+          },
+        ]
+      }
       whatsapp_web_dispatches: {
         Row: {
           account_revision: number
@@ -4555,6 +4737,33 @@ export type Database = {
           message_id: string
         }[]
       }
+      claim_whatsapp_web_bot_job: {
+        Args: { p_job_id: string }
+        Returns: {
+          address: string
+          attempts: number
+          connected: boolean
+          created_at: string
+          generation: string
+          id: string
+          kind: string
+          last_error: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          organization_id: string
+          reset_session: boolean
+          result: Json | null
+          revision: number
+          source_message_id: string | null
+          status: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_web_bot_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       claim_whatsapp_web_dispatch: {
         Args: { p_message_id: string }
         Returns: Json
@@ -4617,6 +4826,38 @@ export type Database = {
       complete_whatsapp_account_sync: {
         Args: { p_request_id: string; p_revision: string }
         Returns: boolean
+      }
+      complete_whatsapp_web_bot_job: {
+        Args: { p_job_id: string; p_lease_until: string; p_result: Json }
+        Returns: boolean
+      }
+      configure_whatsapp_web_bot: {
+        Args: {
+          p_address: string
+          p_enabled: boolean
+          p_node_company_id: string
+          p_organization_id: string
+          p_request_id: string
+        }
+        Returns: {
+          acknowledged_revision: number
+          address: string
+          checked_at: string
+          configuration_request_id: string
+          connected: boolean
+          enabled: boolean
+          generation: string
+          node_company_id: string
+          organization_id: string
+          revision: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_web_bot_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       confirm_campaign_dispatch_publication: {
         Args: { p_job_id: string; p_token: string }
@@ -4928,6 +5169,43 @@ export type Database = {
           p_organization_id: string
         }
         Returns: string
+      }
+      enqueue_whatsapp_web_bot_output: {
+        Args: {
+          p_address: string
+          p_generation: string
+          p_kind?: string
+          p_node_conversation_id: string
+          p_node_dispatch_id: string
+          p_organization_id: string
+          p_ownership_revision: string
+          p_payload_hash: string
+          p_peer: string
+          p_reply_to_id: string
+          p_request_id: string
+          p_revision: number
+          p_text: string
+        }
+        Returns: {
+          address: string
+          created_at: string
+          generation: string
+          kind: string
+          message_id: string
+          node_conversation_id: string
+          node_dispatch_id: string
+          organization_id: string
+          ownership_revision: string
+          payload_hash: string
+          request_id: string
+          revision: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_web_bot_outputs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       ensure_chatbot_runtime_agent: {
         Args: { p_organization_id: string }
@@ -5409,6 +5687,10 @@ export type Database = {
           p_until?: string
         }
         Returns: Json
+      }
+      is_authorized_whatsapp_web_bot_message: {
+        Args: { p_message_id: string }
+        Returns: boolean
       }
       is_counted_agent_seat: {
         Args: { p_ai: boolean; p_extra: Json }
@@ -6395,6 +6677,28 @@ export type Database = {
       }
       recover_campaign_dispatch_jobs: { Args: never; Returns: number }
       recover_whatsapp_web_dispatches: { Args: never; Returns: string[] }
+      refresh_whatsapp_web_bot_state: {
+        Args: { p_address: string; p_organization_id: string }
+        Returns: {
+          acknowledged_revision: number
+          address: string
+          checked_at: string
+          configuration_request_id: string
+          connected: boolean
+          enabled: boolean
+          generation: string
+          node_company_id: string
+          organization_id: string
+          revision: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_web_bot_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       remove_platform_organization_agent: {
         Args: { p_agent_id: string; p_request_id: string }
         Returns: boolean
@@ -7045,7 +7349,6 @@ export type Database = {
           public: boolean | null
           type: Database["storage"]["Enums"]["buckettype"]
           updated_at: string | null
-          versioning_status: string
         }
         Insert: {
           allowed_mime_types?: string[] | null
@@ -7059,7 +7362,6 @@ export type Database = {
           public?: boolean | null
           type?: Database["storage"]["Enums"]["buckettype"]
           updated_at?: string | null
-          versioning_status?: string
         }
         Update: {
           allowed_mime_types?: string[] | null
@@ -7073,7 +7375,6 @@ export type Database = {
           public?: boolean | null
           type?: Database["storage"]["Enums"]["buckettype"]
           updated_at?: string | null
-          versioning_status?: string
         }
         Relationships: []
       }
@@ -7246,12 +7547,9 @@ export type Database = {
       }
       objects: {
         Row: {
-          archived_at: string | null
           bucket_id: string | null
           created_at: string | null
           id: string
-          is_delete_marker: boolean
-          is_versioned: boolean
           last_accessed_at: string | null
           metadata: Json | null
           name: string | null
@@ -7263,12 +7561,9 @@ export type Database = {
           version: string | null
         }
         Insert: {
-          archived_at?: string | null
           bucket_id?: string | null
           created_at?: string | null
           id?: string
-          is_delete_marker?: boolean
-          is_versioned?: boolean
           last_accessed_at?: string | null
           metadata?: Json | null
           name?: string | null
@@ -7280,12 +7575,9 @@ export type Database = {
           version?: string | null
         }
         Update: {
-          archived_at?: string | null
           bucket_id?: string | null
           created_at?: string | null
           id?: string
-          is_delete_marker?: boolean
-          is_versioned?: boolean
           last_accessed_at?: string | null
           metadata?: Json | null
           name?: string | null

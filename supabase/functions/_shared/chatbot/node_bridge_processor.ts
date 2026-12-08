@@ -6,6 +6,8 @@ import {
 } from "./node_bridge_client.ts";
 import { conversationOperationError } from "./conversation_lifecycle.ts";
 import { processWhatsAppAccountSync } from "./whatsapp_account_sync.ts";
+import { processLinkedDeviceControls } from "./linked_device_worker.ts";
+import { linkedDeviceBotEnabled } from "./linked_device.ts";
 
 export async function processNodeBridgeOperation(
   requestId: string,
@@ -22,6 +24,35 @@ export async function processNodeBridgeOperation(
     "chatbot_node_operations",
   ).select().eq("request_id", requestId).single();
   if (error || !operation) throw new Error("Unable to load bridge operation");
+  const linked = operation.organization_address.startsWith("whatsapp-web:");
+  if (linked) {
+    if (
+      !linkedDeviceBotEnabled(
+        operation.organization_id,
+        operation.organization_address,
+      )
+    ) return operation;
+    await processLinkedDeviceControls(
+      operation.organization_id,
+      operation.organization_address,
+    );
+    const { data: account } = await client.from("whatsapp_web_bot_accounts")
+      .select("revision,acknowledged_revision")
+      .eq("organization_id", operation.organization_id).eq(
+        "address",
+        operation.organization_address,
+      ).single().throwOnError();
+    if (account.revision !== account.acknowledged_revision) return operation;
+  }
+  const identity = linked
+    ? {
+      transport: "whatsapp-web",
+      account_address: operation.organization_address,
+      account_revision:
+        (operation.payload as Record<string, Json>).account_revision,
+      generation: (operation.payload as Record<string, Json>).generation,
+    }
+    : { phone_number_id: operation.organization_address };
   if (operation.action === "account-sync") {
     await processWhatsAppAccountSync(requestId, signal);
     return operation;
@@ -157,7 +188,7 @@ export async function processNodeBridgeOperation(
         ? {
           action: "prepare",
           organization_id: operation.organization_id,
-          phone_number_id: operation.organization_address,
+          ...identity,
           source_flow_id: payload.source_flow_id,
           source_version_id: payload.source_version_id,
           definition_hash: payload.definition_hash,
@@ -166,7 +197,7 @@ export async function processNodeBridgeOperation(
         : {
           action: operation.phase,
           organization_id: operation.organization_id,
-          phone_number_id: operation.organization_address,
+          ...identity,
           ...(operation.phase === "activate"
             ? {
               flow_id: (operation.result as Record<string, Json>)?.flow_id,

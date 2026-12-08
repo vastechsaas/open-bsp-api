@@ -47,6 +47,10 @@ import {
   translatePublishedDefinition,
 } from "../_shared/chatbot/node_bridge_translation.ts";
 import { processNodeBridgeOperation } from "../_shared/chatbot/node_bridge_processor.ts";
+import {
+  linkedDeviceBotEnabled,
+  linkedDeviceCapabilityIssues,
+} from "../_shared/chatbot/linked_device.ts";
 import { conversationLifecycleEnabled } from "../_shared/chatbot/conversation_lifecycle.ts";
 import { lifecycleFresh } from "../_shared/chatbot/lifecycle_snapshot.ts";
 import {
@@ -285,6 +289,34 @@ function throwDatabaseError(error: DatabaseError, fallback: string): never {
 function serviceClient(): SupabaseClient<Database> {
   return createUnsecureClient();
 }
+
+app.get("/chatbot-management/deployment-accounts", requireMember, async (c) => {
+  const organizationId = organizationPayloadSchema.parse({
+    organization_id: c.req.query("organization_id"),
+  }).organization_id;
+  const { data, error } = await serviceClient().from("organizations_addresses")
+    .select("address,service,status,extra").eq(
+      "organization_id",
+      organizationId,
+    ).eq("status", "connected")
+    .in("service", ["whatsapp", "whatsapp-web"]).order("address");
+  if (error) throwDatabaseError(error, "Unable to load chatbot accounts");
+  return c.json({
+    accounts: (data ?? []).filter((a) =>
+      a.service === "whatsapp" ||
+      linkedDeviceBotEnabled(organizationId, a.address)
+    )
+      .map((a) => ({
+        address: a.address,
+        service: a.service,
+        status: a.status,
+        phone_number: a.extra && "phone_number" in a.extra &&
+            typeof a.extra.phone_number === "string"
+          ? a.extra.phone_number
+          : null,
+      })),
+  });
+});
 
 app.get("/chatbot-management/builder-options", requireMember, async (c) => {
   const organizationId = c.req.query("organization_id")!;
@@ -887,6 +919,56 @@ app.put(
         });
       }
       const definition = version.definition as unknown as FlowDefinitionV1;
+      if (payload.organization_address.startsWith("whatsapp-web:")) {
+        if (
+          !linkedDeviceBotEnabled(
+            payload.organization_id,
+            payload.organization_address,
+          )
+        ) {
+          throw new HTTPException(403, {
+            message: "WhatsApp Web chatbot is not enabled for this account",
+          });
+        }
+        const issues = linkedDeviceCapabilityIssues(definition);
+        if (issues.length) {
+          return c.json(
+            { message: "Unsupported WhatsApp Web flow", issues },
+            422,
+          );
+        }
+        const capabilityResponse = await nodeBridgeRequest(
+          connection,
+          "bridge/capabilities",
+        );
+        const capabilityBody = capabilityResponse.ok
+          ? await capabilityResponse.json()
+          : null;
+        if (
+          !capabilityBody?.capabilities?.includes("openbsp-whatsapp-web-v1")
+        ) {
+          throw new HTTPException(409, {
+            message:
+              "Linked-device chatbot support is not ready on this isolated Node tenant",
+          });
+        }
+        const { error: configureError } = await client.rpc(
+          "configure_whatsapp_web_bot",
+          {
+            p_organization_id: payload.organization_id,
+            p_address: payload.organization_address,
+            p_node_company_id: connection.company_id,
+            p_enabled: true,
+            p_request_id: payload.request_id ?? crypto.randomUUID(),
+          },
+        );
+        if (configureError) {
+          throwDatabaseError(
+            configureError,
+            "Unable to configure QR chatbot binding",
+          );
+        }
+      }
       const keys: Record<string, Record<string, string>> = {};
       for (const node of definition.nodes) {
         if (node.type !== "webhook" || !node.config.secret_id) continue;
@@ -1157,11 +1239,6 @@ app.get(
   async (c) => {
     const organizationId = z.uuid().parse(c.req.query("organization_id"));
     const conversationId = z.uuid().parse(c.req.param("conversationId"));
-    if (!conversationLifecycleEnabled(organizationId)) {
-      return c.json({
-        enabled: false,
-      });
-    }
     const { data: visible } = await c.get("supabase").from("conversations")
       .select(
         "id,assigned_agent_id,status,routing_queue_id,contact_address,organization_address",
@@ -1173,6 +1250,12 @@ app.get(
         message: "Conversation is not accessible",
       });
     }
+    if (
+      !conversationLifecycleEnabled(
+        organizationId,
+        visible.organization_address ?? undefined,
+      )
+    ) return c.json({ enabled: false });
     let { data: mapping } = await serviceClient().from(
       "chatbot_node_conversations",
     ).select()
@@ -1322,9 +1405,15 @@ app.get(
       last_synced_at: mapping.last_synced_at,
       sync_pending: !confirmed,
       pending_request_id: mapping.pending_request_id,
-      takeover_enabled: explicitTakeoverEnabled(organizationId),
+      takeover_enabled: explicitTakeoverEnabled(
+        organizationId,
+        visible.organization_address ?? undefined,
+      ),
       takeover_sync_pending: takeoverSyncPending,
-      can_takeover: explicitTakeoverEnabled(organizationId) &&
+      can_takeover: explicitTakeoverEnabled(
+        organizationId,
+        visible.organization_address ?? undefined,
+      ) &&
         confirmed &&
         !takeoverSyncPending &&
         supportRequest?.status === "waiting" &&
@@ -1363,13 +1452,27 @@ async function executeConversationAction(
   const payload = z.object({
     organization_id: z.uuid(),
     request_id: z.uuid(),
-    observed_last_inbound_wamid: z.string().startsWith("wamid.").max(512),
+    observed_last_inbound_wamid: z.string().max(512).regex(
+      /^(?:wamid\.|wmw\.[1-9][0-9]{7,14}\.).+/,
+    ),
     expected_revision: z.string().regex(/^\d+$/),
   }).strict().parse(await c.req.json());
   const conversationId = z.uuid().parse(c.req.param("conversationId"));
+  const { data: visible } = await c.get("supabase").from("conversations")
+    .select("organization_address")
+    .eq("organization_id", payload.organization_id).eq("id", conversationId)
+    .maybeSingle();
   if (
-    !c.get("user") || !conversationLifecycleEnabled(payload.organization_id) ||
-    (action === "takeover" && !explicitTakeoverEnabled(payload.organization_id))
+    !c.get("user") || !visible ||
+    !conversationLifecycleEnabled(
+      payload.organization_id,
+      visible.organization_address ?? undefined,
+    ) ||
+    (action === "takeover" &&
+      !explicitTakeoverEnabled(
+        payload.organization_id,
+        visible.organization_address ?? undefined,
+      ))
   ) {
     throw new HTTPException(403, {
       message: "Conversation lifecycle action is unavailable",
@@ -1409,7 +1512,18 @@ app.post(
     const requestedOrganization = z.uuid().parse(
       (await c.req.raw.clone().json()).organization_id,
     );
-    if (conversationLifecycleEnabled(requestedOrganization)) {
+    const { data: route } = await c.get("supabase").from("conversations")
+      .select("organization_address")
+      .eq("organization_id", requestedOrganization).eq(
+        "id",
+        z.uuid().parse(c.req.param("conversationId")),
+      ).maybeSingle();
+    if (
+      conversationLifecycleEnabled(
+        requestedOrganization,
+        route?.organization_address ?? undefined,
+      )
+    ) {
       return executeConversationAction(c, "resume");
     }
     const payload = z.object({

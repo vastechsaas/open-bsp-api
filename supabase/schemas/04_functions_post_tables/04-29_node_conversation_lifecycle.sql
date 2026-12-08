@@ -103,6 +103,10 @@ begin
     raise exception 'conversation action is not permitted' using errcode = '42501'; end if;
   body := jsonb_build_object('observed_last_inbound_wamid',p_observed_last_inbound_wamid,
     'expected_revision',p_expected_revision,'actor_agent_id',actor);
+  if target.organization_address like 'whatsapp-web:%' then
+    body:=body||(select jsonb_build_object('account_revision',revision::text,'generation',generation::text)
+      from public.whatsapp_web_bot_accounts where organization_id=p_organization_id and address=target.organization_address);
+  end if;
   select * into operation from public.chatbot_node_operations where request_id = p_request_id;
   if found then
     if operation.organization_id <> p_organization_id or operation.conversation_id is distinct from p_conversation_id

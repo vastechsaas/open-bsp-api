@@ -3,6 +3,10 @@
 
 project_id = "open-bsp-api"
 
+[functions.whatsapp-web-chatbot]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 [functions.platform-user-onboarding]
 verify_jwt = false
 import_map = "./functions/deno.json"

@@ -1,4 +1,10 @@
-export function conversationLifecycleEnabled(organizationId: string): boolean {
+import { linkedDeviceBotEnabled } from "./linked_device.ts";
+
+export function conversationLifecycleEnabled(
+  organizationId: string,
+  address?: string,
+): boolean {
+  if (address && linkedDeviceBotEnabled(organizationId, address)) return true;
   if (Deno.env.get("NODE_CONVERSATION_LIFECYCLE_ENABLED") !== "true") {
     return false;
   }

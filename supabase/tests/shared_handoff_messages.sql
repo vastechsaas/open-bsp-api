@@ -37,12 +37,12 @@ create temporary table handoff_fixture as select jsonb_build_object(
 select lives_ok($$select public.record_node_support_request('13000000-0000-4000-8000-000000000001','900000130','92300130001','130',
   '13060000-0000-4000-8000-000000000001','1',(select request from handoff_fixture),'{"text":"Existing custom wording."}')$$,
   'Managed support request routes and sends one durable acknowledgment');
-select is((select count(*) from public.messages where direction='outgoing'),1::bigint,'Exactly one outgoing message');
-select is((select content->>'text' from public.messages where direction='outgoing'),'Existing custom wording.','Custom branch wording is preserved');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),1::bigint,'Exactly one outgoing message');
+select is((select content->>'text' from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),'Existing custom wording.','Custom branch wording is preserved');
 select is((select human_owned from public.chatbot_node_conversations where node_conversation_id='130'),false,'Acknowledgment does not pause the bot');
 select public.record_node_support_request('13000000-0000-4000-8000-000000000001','900000130','92300130001','130',
   '13060000-0000-4000-8000-000000000001','1',(select request from handoff_fixture),'{"text":"Changed on retry."}');
-select is((select count(*) from public.messages where direction='outgoing'),1::bigint,'Duplicate delivery neither reroutes nor sends again');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),1::bigint,'Duplicate delivery neither reroutes nor sends again');
 
 update public.organizations set extra='{"business_hours":{"handoff_message":"Updated shared wording."}}' where id='13000000-0000-4000-8000-000000000001';
 select public.record_node_support_request('13000000-0000-4000-8000-000000000001','900000130','92300130001','130',
@@ -66,7 +66,7 @@ select public.record_node_support_request('13000000-0000-4000-8000-000000000001'
   '13060000-0000-4000-8000-000000000003','1',(select request from handoff_fixture),
   '{"original_event_id":"13060000-0000-4000-8000-000000000001","text":"Do not send this."}');
 select is((select count(*) from public.messages where content->>'text'='Outside hours.'),1::bigint,'Outside-hours message replaces the override, not supplements it');
-select is((select count(*) from public.messages where direction='outgoing'),3::bigint,'Outside hours sends one additional acknowledgment only');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),3::bigint,'Outside hours sends one additional acknowledgment only');
 update public.organizations set extra='{"business_hours":{"holidays":[]}}' where id='13000000-0000-4000-8000-000000000001';
 select public.record_node_support_request('13000000-0000-4000-8000-000000000001','900000130','92300130001','130',
   '13060000-0000-4000-8000-000000000004','1',(select request from handoff_fixture),
@@ -78,19 +78,19 @@ select public.record_node_support_request('13000000-0000-4000-8000-000000000001'
   '13060000-0000-4000-8000-000000000005','1',(select request from handoff_fixture),
   '{"original_event_id":"13060000-0000-4000-8000-000000000001","text":"Existing custom wording."}');
 select is((select count(*) from public.messages where content->>'text'='Existing custom wording.'),2::bigint,'Available agents preserve custom wording');
-select is((select count(*) from public.messages where direction='outgoing'),5::bigint,'Every support request has exactly one selected acknowledgment');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),5::bigint,'Every support request has exactly one selected acknowledgment');
 select public.notify_support_unavailability('13030000-0000-4000-8000-000000000001','legacy-available');
-select is((select count(*) from public.messages where direction='outgoing'),5::bigint,'Legacy/native notice behavior stays unchanged');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),5::bigint,'Legacy/native notice behavior stays unchanged');
 update public.contacts_addresses set status='blocked' where organization_id='13000000-0000-4000-8000-000000000001' and address='92300130001';
 select public.notify_support_unavailability('13030000-0000-4000-8000-000000000001','blocked',null,null,true);
-select is((select count(*) from public.messages where direction='outgoing'),5::bigint,'Blocked contacts receive no acknowledgment');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),5::bigint,'Blocked contacts receive no acknowledgment');
 update public.contacts_addresses set status='active' where organization_id='13000000-0000-4000-8000-000000000001' and address='92300130001';
-update public.messages set timestamp=now()-interval '25 hours' where direction='incoming';
+update public.messages set timestamp=now()-interval '25 hours' where organization_id='13000000-0000-4000-8000-000000000001' and direction='incoming';
 select public.notify_support_unavailability('13030000-0000-4000-8000-000000000001','expired',null,null,true);
-select is((select count(*) from public.messages where direction='outgoing'),5::bigint,'Expired service window prevents sending');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),5::bigint,'Expired service window prevents sending');
 update public.chatbot_node_conversations set human_owned=true,support_request=jsonb_set(support_request,'{status}','"handling"') where node_conversation_id='130';
 select public.record_node_support_request('13000000-0000-4000-8000-000000000001','900000130','92300130001','130',
   '13060000-0000-4000-8000-000000000006','1',(select request from handoff_fixture),'{"original_event_id":"13060000-0000-4000-8000-000000000001"}');
-select is((select count(*) from public.messages where direction='outgoing'),5::bigint,'Delayed waiting acknowledgment cannot speak after takeover');
+select is((select count(*) from public.messages where organization_id='13000000-0000-4000-8000-000000000001' and direction='outgoing'),5::bigint,'Delayed waiting acknowledgment cannot speak after takeover');
 select * from finish();
 rollback;
