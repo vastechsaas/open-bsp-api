@@ -3,6 +3,11 @@
 
 project_id = "open-bsp-api"
 
+[functions.shopify-products]
+verify_jwt = true
+import_map = "./functions/deno.json"
+entrypoint = "./functions/shopify-products/index.ts"
+
 [functions.whatsapp-web-chatbot]
 verify_jwt = false
 import_map = "./functions/deno.json"

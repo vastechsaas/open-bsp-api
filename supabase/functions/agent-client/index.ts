@@ -18,6 +18,7 @@ import {
 import { ProtocolFactory } from "./protocols/index.ts";
 import { callTool, initMCP, type MCPServer } from "./tools/mcp.ts";
 import { Toolbox } from "./tools/index.ts";
+import { createShopifyProductTool } from "./tools/shopify.ts";
 import { z } from "zod";
 import Ajv2020 from "ajv";
 import type { AgentRowWithExtra, ResponseContext } from "./protocols/base.ts";
@@ -618,9 +619,11 @@ Deno.serve(async (req) => {
 
           switch (toolConfig.type) {
             case "function": {
-              const unlabeledTool = Toolbox.function.find(
-                (t) => t.name === toolConfig.name,
-              );
+              const unlabeledTool = toolConfig.name === "shopify_products"
+                ? createShopifyProductTool(context, client)
+                : Toolbox.function.find(
+                  (t) => t.name === toolConfig.name,
+                );
 
               if (!unlabeledTool) {
                 throw new Error(`Tool ${toolConfig.name} not found.`);
