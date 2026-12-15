@@ -25,11 +25,10 @@ Tool configuration uses existing agent extra JSON; no migration or new service
 is needed. The owner lookup endpoint and agent tool share the catalog client.
 The tool returns at most 20 active, published products with minimum/maximum
 prices and currencies. A storefront link is optional and must be HTTPS when
-present; development-store links may be unavailable. Never invent them.
-It does not expose drafts,
-inventory counts, customers, orders, payment or checkout. Search is
-product-title text, not arbitrary Shopify query syntax. Instructions require
-lookup before product/price answers, accurate price ranges, no invented
+present; development-store links may be unavailable. Never invent them. It does
+not expose drafts, inventory counts, customers, orders, payment or checkout.
+Search is product-title text, not arbitrary Shopify query syntax. Instructions
+require lookup before product/price answers, accurate price ranges, no invented
 stock/delivery claims and safe failure handling.
 
 Tokens are cached temporarily in the function process; products are fetched
@@ -37,6 +36,18 @@ fresh. A rejected token is invalidated. There are no automatic HTTP retries.
 Model-visible errors contain no upstream payloads or credentials.
 
 ## Checks
+
+Staging rollout verified on 16 December 2026:
+
+- Both functions deployed to staging from codex/shopify-staging-backend.
+- Owner-authenticated catalog lookup: HTTP 200, 13 published products.
+- Search for Snowboard: HTTP 200, 11 matching products.
+- A nonexistent product: HTTP 200, empty results.
+- The saved agent remains draft; no model calls or customer sends.
+- Eight Shopify mocked tests, four agent protocol regressions and three chatbot
+  input regressions passed.
+- Implementation commits: dd6a2a2, b99cd39, 7d3af31.
+- Feature branch pushed; no merge into Main or production deployment.
 
 ```powershell
 Set-Location supabase/functions
