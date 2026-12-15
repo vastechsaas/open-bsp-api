@@ -22,6 +22,7 @@ const product = {
   title: "Test glasses",
   handle: "test-glasses",
   status: "ACTIVE",
+  publishedAt: "2026-12-15T16:24:25Z",
   onlineStoreUrl: "https://example.test/products/test-glasses",
   priceRangeV2: {
     minVariantPrice: { amount: "5500.00", currencyCode: "PKR" },
@@ -52,6 +53,9 @@ function fakeShopify(
             shop: { myshopifyDomain: options.store ?? SHOPIFY_STORE },
             products: {
               nodes: [product, { ...product, status: "DRAFT" }, {
+                ...product,
+                publishedAt: null,
+              }, {
                 ...product,
                 onlineStoreUrl: null,
               }],
@@ -109,7 +113,8 @@ Deno.test("Shopify catalog uses fixed read-only requests and caches tokens, not 
   const lookup = createShopifyCatalog(env, fetcher);
   const first = await lookup(SHOPIFY_ORGANIZATION, "Test glasses");
   const second = await lookup(SHOPIFY_ORGANIZATION, "Another");
-  assertEquals(first.products.length, 1);
+  assertEquals(first.products.length, 2);
+  assertEquals(first.products[1].url, null);
   assertEquals(
     first.products[0].minimum_price,
     product.priceRangeV2.minVariantPrice,

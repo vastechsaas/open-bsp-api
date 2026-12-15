@@ -23,8 +23,10 @@ operation.
 
 Tool configuration uses existing agent extra JSON; no migration or new service
 is needed. The owner lookup endpoint and agent tool share the catalog client.
-The tool returns at most 20 active, published products with HTTPS storefront
-links, minimum/maximum prices and currencies. It does not expose drafts,
+The tool returns at most 20 active, published products with minimum/maximum
+prices and currencies. A storefront link is optional and must be HTTPS when
+present; development-store links may be unavailable. Never invent them.
+It does not expose drafts,
 inventory counts, customers, orders, payment or checkout. Search is
 product-title text, not arbitrary Shopify query syntax. Instructions require
 lookup before product/price answers, accurate price ranges, no invented

@@ -64,7 +64,7 @@ export function createShopifyCatalog(
           query: `query Catalog($search: String!) {
           shop { myshopifyDomain }
           products(first: 20, query: $search) {
-            nodes { id title handle status onlineStoreUrl
+            nodes { id title handle status publishedAt onlineStoreUrl
               priceRangeV2 { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } }
             }
           }
@@ -85,19 +85,19 @@ export function createShopifyCatalog(
     ) throw new Error("Product lookup failed");
     // Return only known fields. Never return tokens or arbitrary provider errors.
     const products = data.products.nodes.filter(
-      (p: { status?: string; onlineStoreUrl?: string }) =>
-        p.status === "ACTIVE" && p.onlineStoreUrl?.startsWith("https://"),
+      (p: { status?: string; publishedAt?: string | null }) =>
+        p.status === "ACTIVE" && !!p.publishedAt,
     ).slice(0, 20).map((p: {
       id: string;
       title: string;
       handle: string;
-      onlineStoreUrl: string;
+      onlineStoreUrl: string | null;
       priceRangeV2: { minVariantPrice: unknown; maxVariantPrice: unknown };
     }) => ({
       id: p.id,
       title: p.title,
       handle: p.handle,
-      url: p.onlineStoreUrl,
+      url: p.onlineStoreUrl?.startsWith("https://") ? p.onlineStoreUrl : null,
       minimum_price: p.priceRangeV2.minVariantPrice,
       maximum_price: p.priceRangeV2.maxVariantPrice,
     }));
