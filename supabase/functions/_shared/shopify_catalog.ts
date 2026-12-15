@@ -71,7 +71,7 @@ export function createShopifyCatalog(
         }`,
           variables: {
             search: "status:active AND published_status:published" +
-              (term ? ' AND title:"' + term + '"' : ""),
+              (term ? ' AND "' + term + '"' : ""),
           },
         }),
       },
@@ -85,8 +85,9 @@ export function createShopifyCatalog(
     ) throw new Error("Product lookup failed");
     // Return only known fields. Never return tokens or arbitrary provider errors.
     const products = data.products.nodes.filter(
-      (p: { status?: string; publishedAt?: string | null }) =>
-        p.status === "ACTIVE" && !!p.publishedAt,
+      (p: { title: string; status?: string; publishedAt?: string | null }) =>
+        p.status === "ACTIVE" && !!p.publishedAt &&
+        (!term || p.title.toLowerCase().includes(term.toLowerCase())),
     ).slice(0, 20).map((p: {
       id: string;
       title: string;

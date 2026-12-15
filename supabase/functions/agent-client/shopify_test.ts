@@ -124,6 +124,7 @@ Deno.test("Shopify catalog uses fixed read-only requests and caches tokens, not 
     product.priceRangeV2.maxVariantPrice,
   );
   assertEquals(second.store, SHOPIFY_STORE);
+  assertEquals(second.products.length, 0);
   assertEquals(calls.length, 3);
   for (const c of calls) {
     assert(c.url.startsWith("https://" + SHOPIFY_STORE + "/admin/"));
