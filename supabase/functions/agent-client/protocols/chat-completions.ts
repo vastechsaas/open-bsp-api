@@ -30,6 +30,7 @@ import { serializePartAsXML } from "./serializer.ts";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { inspect } from "node:util";
+import { requiresBusinessKnowledgeLookup } from "../tools/business-knowledge.ts";
 dayjs.extend(utc);
 
 // Missing values preserve existing multi-message behavior.
@@ -82,6 +83,7 @@ const RESPOND_TOOL: ChatCompletionTool = {
 export interface ChatCompletionsRequest {
   messages: ChatCompletionMessageParam[];
   tools: ChatCompletionTool[];
+  knowledgeLookupRequired?: boolean;
 }
 
 export interface ChatCompletionsResponse {
@@ -430,6 +432,9 @@ export class ChatCompletionsHandler
     return Promise.resolve({
       messages: chatCompletionMessages,
       tools: chatCompletionTools,
+      ...(this.tools.some((t) => t.name === "business_knowledge") && {
+        knowledgeLookupRequired: requiresBusinessKnowledgeLookup(this.context),
+      }),
     });
   }
 
@@ -550,7 +555,9 @@ export class ChatCompletionsHandler
           messages: request.messages,
           // TOOLS
           tools: request.tools.length ? request.tools : undefined,
-          tool_choice: multiMessageResponse(this.context)
+          tool_choice: request.knowledgeLookupRequired
+            ? { type: "function", function: { name: "business_knowledge" } }
+            : multiMessageResponse(this.context)
             ? "required"
             : undefined,
           parallel_tool_calls: request.tools.length ? true : undefined,

@@ -21,6 +21,7 @@ import { serializePartAsXML } from "./serializer.ts";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { inspect } from "node:util";
+import { requiresBusinessKnowledgeLookup } from "../tools/business-knowledge.ts";
 dayjs.extend(utc);
 
 // Handler for the Open Responses protocol (https://openresponses.org), the
@@ -92,6 +93,7 @@ export interface ResponsesRequest {
   input: ResponseInputItem[];
   tools: ResponsesTool[];
   instructions: string;
+  knowledgeLookupRequired?: boolean;
 }
 
 export interface ResponsesResponseWrapper {
@@ -335,7 +337,14 @@ export class ResponsesHandler
       tools.push(RESPOND_TOOL);
     }
 
-    return Promise.resolve({ input, tools, instructions });
+    return Promise.resolve({
+      input,
+      tools,
+      instructions,
+      ...(this.tools.some((t) => t.name === "business_knowledge") && {
+        knowledgeLookupRequired: requiresBusinessKnowledgeLookup(this.context),
+      }),
+    });
   }
 
   private calculateCost(
@@ -445,7 +454,9 @@ export class ResponsesHandler
           temperature: agent.extra.temperature ?? undefined,
           max_output_tokens: agent.extra.max_tokens ?? undefined,
           tools: request.tools.length ? request.tools : undefined,
-          tool_choice: multiMessageResponse(this.context)
+          tool_choice: request.knowledgeLookupRequired
+            ? { type: "function", name: "business_knowledge" }
+            : multiMessageResponse(this.context)
             ? "required"
             : undefined,
           parallel_tool_calls: request.tools.length ? true : undefined,

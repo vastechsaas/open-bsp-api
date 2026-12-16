@@ -36,6 +36,20 @@ const scenarios = [
     expected: "branches",
   },
   {
+    id: "hours-then-islamabad",
+    messages: [
+      "What are the timings of the shop?",
+      "I do not have those confirmed. Please contact Optica for opening hours.",
+      "Where is your Islamabad Branch?",
+    ],
+    expected: "branches",
+  },
+  {
+    id: "general-hours",
+    messages: ["What are the shop timings?"],
+    expected: "opening_hours",
+  },
+  {
     id: "doctor",
     messages: [
       "Can I see a doctor at DHA Phase 6 on Sunday at 5pm without an appointment?",
@@ -63,7 +77,7 @@ const scenarios = [
 const requestedScenario = Deno.args[0];
 for (
   const scenario of scenarios.filter((s) =>
-    !requestedScenario || s.id === requestedScenario
+    !requestedScenario || requestedScenario.split(",").includes(s.id)
   )
 ) {
   const conversationId = crypto.randomUUID();
@@ -128,7 +142,11 @@ for (
         },
       );
     }
-    request = { ...request, input: [...request.input, ...additional] };
+    request = {
+      ...request,
+      knowledgeLookupRequired: false,
+      input: [...request.input, ...additional],
+    };
   }
   if (!answer || !topics.includes(scenario.expected)) {
     throw new Error(`Missing grounded answer for ${scenario.id}`);
@@ -139,6 +157,34 @@ for (
   ) {
     throw new Error(
       `Unsupported capability or internal configuration disclosure in ${scenario.id}`,
+    );
+  }
+  if (["islamabad", "hours-then-islamabad"].includes(scenario.id)) {
+    if (
+      !/beverly/i.test(answer) || !/12/.test(answer) ||
+      /don.t have|contact Optica|reach out/i.test(answer)
+    ) {
+      throw new Error(
+        `Known Islamabad address was not answered directly: ${scenario.id}`,
+      );
+    }
+  }
+  if (
+    scenario.id === "general-hours" &&
+    (!/11/.test(answer) || !/7/.test(answer) ||
+      /contact Optica|reach out/i.test(answer))
+  ) {
+    throw new Error("Published general hours were not answered directly");
+  }
+  if (scenario.id === "general-hours" && !/website|published/i.test(answer)) {
+    throw new Error("General published hours must retain their source scope");
+  }
+  if (
+    ["doctor", "branch-follow-up"].includes(scenario.id) &&
+    /branch (?:follows|is open)|shop in DHA[^.\n]*is open/i.test(answer)
+  ) {
+    throw new Error(
+      "General hours were incorrectly assigned to a specific branch",
     );
   }
   if (

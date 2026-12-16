@@ -9,6 +9,7 @@ import {
   KNOWLEDGE_AGENT,
   KNOWLEDGE_ORGANIZATION,
   KNOWLEDGE_PROJECT,
+  requiresBusinessKnowledgeLookup,
 } from "./tools/business-knowledge.ts";
 import seed from "../../../docs/knowledge/shop-optica-staging.json" with {
   type: "json",
@@ -74,7 +75,11 @@ Deno.test("Knowledge seed covers Q1-Q16 without approving unknown schedules/pric
   for (const n of parsed.nodes) assert(n.review_status !== "approved");
   assertEquals(
     parsed.nodes.find((n) => n.topic === "opening_hours")?.facts,
-    {},
+    {
+      published_general_hours: "11 AM to 7 PM, every day",
+      scope:
+        "General hours displayed on the contact page; individual branch exceptions and doctor schedules are not specified",
+    },
   );
   assertEquals(parsed.nodes.find((n) => n.topic === "prices")?.facts, {});
   assertEquals(
@@ -93,7 +98,7 @@ Deno.test("Knowledge lookup returns only selected nodes and rechecks current eli
   const result = await tool.implementation({ topics: ["opening_hours"] });
   assert(result.available);
   assertEquals(result.nodes?.map((n) => n.id), ["optica.hours"]);
-  assertEquals(result.support_contact?.whatsapp, "+92 42 35694666");
+  assertEquals(result.support_contact, undefined);
   assert(!JSON.stringify(result).includes("Beverly"));
   assert(db.calls.includes("id,knowledge_base:extra->knowledge_base"));
   assert(
@@ -195,5 +200,153 @@ for (const Handler of [ResponsesHandler, ChatCompletionsHandler]) {
     assert(request.includes("opening_hours"));
     assert(!request.includes("Beverly"));
     assert(!request.includes("service_role"));
+  });
+}
+
+const message = (direction: string, content: unknown) =>
+  ({
+    id: crypto.randomUUID(),
+    direction,
+    created_at: new Date().toISOString(),
+    content,
+  }) as RequestContext["messages"][number];
+const incoming = (text: string) =>
+  message("incoming", {
+    version: "1",
+    type: "text",
+    kind: "text",
+    text,
+  });
+const knowledgeResult = () =>
+  message("internal", {
+    version: "1",
+    type: "data",
+    kind: "data",
+    task: { id: "fixture-task" },
+    tool: {
+      provider: "local",
+      type: "function",
+      name: "business_knowledge",
+      event: "result",
+      use_id: "fixture-call",
+    },
+    data: { available: false },
+  });
+
+Deno.test("Knowledge retrieval is required per new question, not satisfied by an older hours result", () => {
+  const c = context();
+  c.messages = [incoming("What are shop timings?"), knowledgeResult()];
+  assertEquals(requiresBusinessKnowledgeLookup(c, KNOWLEDGE_PROJECT), false);
+  c.messages.push(incoming("Where is your Islamabad branch?"));
+  assertEquals(requiresBusinessKnowledgeLookup(c, KNOWLEDGE_PROJECT), true);
+  c.messages.push(knowledgeResult());
+  assertEquals(requiresBusinessKnowledgeLookup(c, KNOWLEDGE_PROJECT), false);
+  c.messages.push(incoming("Hi"));
+  assertEquals(requiresBusinessKnowledgeLookup(c, KNOWLEDGE_PROJECT), false);
+  c.messages.push(incoming("Hi, where is your Islamabad branch?"));
+  assertEquals(requiresBusinessKnowledgeLookup(c, KNOWLEDGE_PROJECT), true);
+  assertEquals(
+    requiresBusinessKnowledgeLookup(c, "https://production.example"),
+    false,
+  );
+  c.organization.id = "other";
+  assertEquals(requiresBusinessKnowledgeLookup(c, KNOWLEDGE_PROJECT), false);
+});
+
+for (const Handler of [ResponsesHandler, ChatCompletionsHandler]) {
+  Deno.test(`${Handler.name} sends forced pilot knowledge lookup and releases it after current-turn result`, async () => {
+    const previousProject = Deno.env.get("SUPABASE_URL");
+    const previousFetch = globalThis.fetch;
+    Deno.env.set("SUPABASE_URL", KNOWLEDGE_PROJECT);
+    const requests: Record<string, unknown>[] = [];
+    globalThis.fetch = async (input, init) => {
+      const request = input instanceof Request
+        ? input
+        : new Request(input, init);
+      assertEquals(new URL(request.url).hostname, "model.example.test");
+      requests.push(await request.json());
+      return Response.json(
+        Handler === ResponsesHandler
+          ? { id: "fixture", object: "response", output: [] }
+          : {
+            id: "fixture",
+            object: "chat.completion",
+            choices: [{
+              index: 0,
+              finish_reason: "stop",
+              message: { role: "assistant", content: "fixture" },
+            }],
+          },
+      );
+    };
+    const query = {
+      select() {
+        return this;
+      },
+      eq() {
+        return this;
+      },
+      lte() {
+        return this;
+      },
+      order() {
+        return this;
+      },
+      limit() {
+        return this;
+      },
+      maybeSingle() {
+        return this;
+      },
+      throwOnError: () => Promise.resolve({ data: null }),
+    };
+    const client = {
+      schema: () => ({ from: () => query }),
+    } as unknown as SupabaseClient;
+    try {
+      const c = context();
+      Object.assign(c.agent.extra, {
+        api_url: "https://model.example.test/v1",
+        api_key: "fixture-key",
+        model: "fixture",
+        multi_message_response: false,
+      });
+      c.conversation.organization_address = "fixture-sender";
+      c.messages = [
+        incoming("What are shop timings?"),
+        knowledgeResult(),
+        incoming("Where is your Islamabad Branch?"),
+      ];
+      const tool = createBusinessKnowledgeTool(
+        c,
+        database().client,
+        KNOWLEDGE_PROJECT,
+      );
+      // Concrete branches preserve each handler's request/response types.
+      if (Handler === ResponsesHandler) {
+        const handler = new ResponsesHandler([tool], c, client);
+        await handler.sendRequest(await handler.prepareRequest());
+        assertEquals(requests[0].tool_choice, {
+          type: "function",
+          name: "business_knowledge",
+        });
+        c.messages.push(knowledgeResult());
+        await handler.sendRequest(await handler.prepareRequest());
+      } else {
+        const handler = new ChatCompletionsHandler([tool], c, client);
+        await handler.sendRequest(await handler.prepareRequest());
+        assertEquals(requests[0].tool_choice, {
+          type: "function",
+          function: { name: "business_knowledge" },
+        });
+        c.messages.push(knowledgeResult());
+        await handler.sendRequest(await handler.prepareRequest());
+      }
+      assertEquals(requests[1].tool_choice, undefined);
+    } finally {
+      globalThis.fetch = previousFetch;
+      if (previousProject === undefined) Deno.env.delete("SUPABASE_URL");
+      else Deno.env.set("SUPABASE_URL", previousProject);
+    }
   });
 }

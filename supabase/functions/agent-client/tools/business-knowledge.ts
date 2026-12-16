@@ -7,6 +7,42 @@ export const KNOWLEDGE_PROJECT = "https://acifbsuxmpdtlhbsvhlj.supabase.co";
 export const KNOWLEDGE_ORGANIZATION = "e9e2f0d9-6ee9-437c-bc54-342d2b18b1a4";
 export const KNOWLEDGE_AGENT = "10310b93-0785-4b24-80a9-a60031f0e3bd";
 
+// Force a fresh lookup for each text question in this exact staging pilot.
+// A result from an earlier customer turn must not satisfy the current turn.
+export function requiresBusinessKnowledgeLookup(
+  context: RequestContext,
+  project = Deno.env.get("SUPABASE_URL"),
+): boolean {
+  if (
+    project !== KNOWLEDGE_PROJECT ||
+    context.organization.id !== KNOWLEDGE_ORGANIZATION ||
+    context.conversation.organization_id !== KNOWLEDGE_ORGANIZATION ||
+    context.agent.organization_id !== KNOWLEDGE_ORGANIZATION ||
+    context.agent.id !== KNOWLEDGE_AGENT || !context.agent.ai
+  ) return false;
+  const incomingIndex = context.messages.findLastIndex((m) =>
+    m.direction === "incoming"
+  );
+  if (incomingIndex < 0) return false;
+  const content = context.messages[incomingIndex].content;
+  if (content.kind !== "text" || !("text" in content)) return false;
+  const text = String(content.text).trim();
+  if (
+    !text ||
+    /^(hi|hello|hey|thanks|thank you|ok|okay|salam|assalam[ -]?o[ -]?alaikum)[!.\s]*$/i
+      .test(text)
+  ) {
+    return false;
+  }
+  return !context.messages.slice(incomingIndex + 1).some((m) => {
+    const part = m.content;
+    const tool = "tool" in part ? part.tool : null;
+    return tool !== null && typeof tool === "object" && !Array.isArray(tool) &&
+      "name" in tool && tool.name === "business_knowledge" &&
+      "event" in tool && tool.event === "result";
+  });
+}
+
 export const knowledgeTopics = [
   "opening_hours",
   "doctor_schedule",

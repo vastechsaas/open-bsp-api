@@ -115,3 +115,40 @@ Next: the owner can send a fresh test question to the existing staging test
 number. Retain human ownership safeguards; do not bulk release chats for
 testing. Approve factual corrections before treating this knowledge as
 production-ready.
+
+## Follow-up: direct general answers and mandatory retrieval
+
+The owner's real conversation on 17 December showed a correct hours-topic
+lookup, followed by an Islamabad address question with no new lookup. The model
+reused a support-style fallback even though the address was stored. Isolated
+single-turn tests had not caught this topic-change failure.
+
+For the exact staging pilot, both supported protocols now force the
+`business_knowledge` function for each new text question (greetings excluded).
+An old turn's result does not satisfy the next question. The force is released
+after a current-turn result, including a failed result, to avoid retry loops.
+Other projects, organizations, agents and tools retain their prior behavior.
+
+Knowledge version `2026-12-17-draft-3` includes the contact page's published
+general hours: 11 AM–7 PM every day. The reply must attribute those to the
+website, not silently assign them to every branch or to a doctor's schedule.
+Friday prayer breaks and individual branch exceptions remain unconfirmed. Branch
+addresses must be answered directly from the stored directory, without a support
+referral for information already available.
+
+No fictional prices, doctor schedules or preparation deadlines were added.
+Unknown operational details remain draft questions rather than invented facts.
+
+Follow-up checks: 18 focused knowledge/Shopify tests and five Responses
+regression tests passed. Quick validation and full code/plugin/service
+validation with `--skip-db` passed. Local Postgres was unavailable; database
+tests remain unrun. No schema changed. Real provider checks covered the
+hours-to-Islamabad topic change, direct general hours and the existing
+draft-answer scenarios, without inserting messages or sending WhatsApp replies.
+Scope wording was tightened after a provider reply incorrectly assigned general
+hours to a named branch.
+
+Only the staging `agent-client` function and the exact test agent configuration
+were updated. Main, Oracle, production Optica and phone/webhook routing remain
+unchanged. Encrypted pre-change agent snapshots are retained in the backup
+directory above.

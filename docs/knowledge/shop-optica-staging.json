@@ -1,6 +1,6 @@
 {
   "name": "shop_optica_staging",
-  "version": "2026-12-17-draft-1",
+  "version": "2026-12-17-draft-3",
   "review_status": "draft",
   "source_document_url": "https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ",
   "nodes": [
@@ -8,9 +8,12 @@
       "id": "optica.hours",
       "topic": "opening_hours",
       "question_ids": ["Q1", "Q2", "Q4"],
-      "review_status": "review_required",
-      "answer": "Which branch are you planning to visit? Confirmed branch-specific hours, Sunday opening and Friday prayer breaks are not available yet. Ask the branch before travelling; do not invent a schedule.",
-      "facts": {},
+      "review_status": "website_observation",
+      "answer": "For general hours, answer directly: Our website lists general shop hours of 11 AM to 7 PM every day. This is not a verified schedule for any individual branch. Never say that DHA Phase 6 or another named branch follows these hours, is open on Sunday or has a doctor available. For a branch-specific question, distinguish the published general hours from the unconfirmed branch schedule. No Friday prayer-break intervals are known. Do not redirect a general hours question to support or claim open-now status.",
+      "facts": {
+        "published_general_hours": "11 AM to 7 PM, every day",
+        "scope": "General hours displayed on the contact page; individual branch exceptions and doctor schedules are not specified"
+      },
       "source_urls": ["https://shopoptica.com/pages/contact"]
     },
     {
@@ -99,7 +102,7 @@
       "topic": "branches",
       "question_ids": ["Q14", "Q15", "Q16"],
       "review_status": "website_observation",
-      "answer": "The website lists the following locations; current operating status and hours still need owner confirmation. Ask which city/branch is convenient and give only the requested address unless all are requested. Describe these as website listings, not verified open-now stores. The hospital entry is not established as a retail shop.",
+      "answer": "Give the requested address directly from facts. For Islamabad, answer: Our website lists the Islamabad branch at Shop #12, Beverly Center, F-6/1, Blue Area, Islamabad 44000. Do not say the address is unknown, ask which city when Islamabad was already supplied, or redirect an address question to support. When no city/branch is given, ask which location is convenient. Current open-now status and branch-specific hours are separate questions. The hospital entry is not established as a retail shop.",
       "facts": {
         "DHA Phase 3, Lahore": "182-Y, Street 12, Y Block, DHA Phase 3, Lahore 54000",
         "DHA Phase 6, Lahore": "102-MB, Shabbir Sharif Road, DHA Phase 6, Lahore",
