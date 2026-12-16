@@ -1,5 +1,11 @@
 # Shop Optica FAQ knowledge — staging pilot
 
+Current state, 17 December 2026: the owner ended today's AI testing. This pilot
+agent is Inactive and its temporary provider key is cleared; knowledge and chats
+are retained. The PSDF number's original PHP webhook and PSDF Robust Flow v2
+were restored. See [restoration record](../shopify-agent-staging.md). Deployment
+and activation descriptions below document the earlier test, not current state.
+
 ## Target and isolation
 
 - Project: `acifbsuxmpdtlhbsvhlj` only.

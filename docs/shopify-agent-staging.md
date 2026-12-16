@@ -1,5 +1,32 @@
 # Shopify product assistant — staging pilot
 
+## Current operational state — 17 December 2026
+
+The owner ended the PSDF AI test and requested restoration of the prior chatbot.
+The active-pilot notes below are historical, not the current routing state.
+
+- PSDF test AI `10310b93-0785-4b24-80a9-a60031f0e3bd` is now Inactive; its
+  temporary provider key was cleared. FAQ knowledge and chat history are
+  retained.
+- The two other AI agents in the same staging organization remain Inactive.
+- Removed only the PSDF number-level staging callback override. Meta readback
+  confirms the unchanged original application callback:
+  `https://wabachatbot.vastech.biz/api/v1/webhooks/whatsapp`.
+- Reactivated only PHP company 5's flow 5, PSDF Robust Flow v2, for +92
+  326 8226510. The company remained active throughout.
+- `SHOPIFY_PSDF_STAGING_ENABLED=false` on staging. The independent Shopify test
+  organization and other numbers/services were not changed.
+- Original PHP callback verification passed; PHP health returned HTTP 200. No
+  real customer/test messages or webhook replays were sent. A fresh-device reply
+  test was not performed by the operator.
+- Root-only Oracle backup:
+  `/var/backups/psdf-restore-20261216T204019Z/before.json`.
+  Windows-user-encrypted agent snapshots remain under
+  `%LOCALAPPDATA%/Codex/secure-backups/shop-optica-staging/`.
+
+No app code deployment, shared callback change, service restart, session reset
+or change to unrelated production organizations was needed for this restoration.
+
 ## Scope and status
 
 - Staging project: acifbsuxmpdtlhbsvhlj.
