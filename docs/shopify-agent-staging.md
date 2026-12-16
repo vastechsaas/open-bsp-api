@@ -30,8 +30,10 @@ number and its history remain in PSDF ChatBot to Chat Center.
   rerouted.
 - SHOPIFY_PSDF_STAGING_ENABLED grants this one staging organization access to
   the approved development-store catalog.
-- Separate PSDF_STAGING_VERIFY_TOKEN and PSDF_STAGING_APP_SECRET secrets apply
-  only to the exact staging project, app ID and explicit pilot route.
+- PSDF_STAGING_VERIFY_TOKEN applies only to the exact staging project, app ID
+  and explicit pilot verification route. POST signatures use the existing
+  configured META_APP_ID/META_APP_SECRET pair; do not override that with PHP
+  company metadata.
 - The temporary Groq key uses existing agent settings, never source control.
   Remove it after testing; revocation stops the AI replies.
 
@@ -54,6 +56,38 @@ provider key and disable the PSDF catalog flag. Preserve chats and delivery
 outcomes.
 
 ## How it works
+
+### No-response incident and repair
+
+The initial cutover incorrectly used the legacy PHP company's stale app secret
+for staging signature validation. Meta rejected that credential with HTTP 401,
+code 190. New inbound events were silently discarded by the webhook's existing
+invalid-signature behavior (HTTP 200), so the test messages were not persisted.
+The scoped signing override was removed and the stale pilot secret deleted. The
+existing staging app-secret pair was retained unchanged.
+
+A genuine previously stored Meta signature was verified against the corrected
+route using the receipt-only header with no Authorization. It reached the
+explicit HTTP 401 authorization guard after signature validation, before any
+payload processing. This diagnostic did not ingest the event or send a reply.
+
+Separately, staging REST exposed only public and graphql_public. The AI runtime
+requires billing; it returned PGRST106, Invalid schema: billing. All billing
+tables were checked for RLS. The staging authenticator role's Data API setting
+was updated to public,graphql_public,billing and PostgREST config/schema
+reloaded. No table grants, schema definitions, auth settings or Main settings
+changed. There was previously no authenticator pgrst.db_schemas override. To
+undo this operational setting, reset that role setting and reload PostgREST.
+
+The billing REST query now returns HTTP 200. The real ResponsesHandler, saved
+active PSDF agent, billing query/usage write and Shopify tool were exercised
+using an in-memory synthetic conversation. The answer was PKR 949.95 with one
+catalog lookup. No conversation/message was inserted and no WhatsApp send made.
+The non-billable model call is recorded by the existing usage ledger. Real
+inbound-to-outbound verification requires a fresh message from the user; the
+rejected earlier messages cannot be recovered from staging.
+
+### Product lookup
 
 The existing agent runtime recognizes the function tool shopify_products. It
 binds trusted conversation/organization/agent context server-side, then rechecks

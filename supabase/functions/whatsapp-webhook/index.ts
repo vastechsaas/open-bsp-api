@@ -138,20 +138,15 @@ async function validateWebhookSignature(
   request: Request,
   body: string,
 ): Promise<boolean> {
-  const pilot = isPsdfStagingPilot(new URL(request.url));
-  const pilotSecret = pilot
-    ? Deno.env.get("PSDF_STAGING_APP_SECRET")
-    : undefined;
-  if (pilot && !pilotSecret) return false;
-  if (!pilot && (!APP_ID || !APP_SECRET)) {
+  if (!APP_ID || !APP_SECRET) {
     log.warn("META_APP_ID or META_APP_SECRET environment variable not set");
     return false;
   }
 
-  const ids = APP_ID?.split("|") ?? [];
-  const secrets = APP_SECRET?.split("|") ?? [];
+  const ids = APP_ID.split("|");
+  const secrets = APP_SECRET.split("|");
 
-  if (!pilot && ids.length !== secrets.length) {
+  if (ids.length !== secrets.length) {
     log.warn(
       "META_APP_ID and META_APP_SECRET environment variables must have the same number of elements, separated by '|'",
     );
@@ -163,7 +158,7 @@ async function validateWebhookSignature(
   const url = new URL(request.url);
   const appId = url.searchParams.get("app_id");
 
-  if (appId && !pilot) {
+  if (appId) {
     idIndex = ids.indexOf(appId);
 
     if (idIndex === -1) {
@@ -186,7 +181,7 @@ async function validateWebhookSignature(
   try {
     // Create HMAC-SHA256 signature
     const encoder = new TextEncoder();
-    const key = encoder.encode(pilotSecret ?? secrets[idIndex]);
+    const key = encoder.encode(secrets[idIndex]);
     const data = encoder.encode(body);
 
     const cryptoKey = await crypto.subtle.importKey(
