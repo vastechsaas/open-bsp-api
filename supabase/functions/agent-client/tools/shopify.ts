@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RequestContext } from "../protocols/base.ts";
 import type { ToolDefinition } from "./base.ts";
 import {
+  isShopifyOrganization,
   lookupShopifyProducts,
-  SHOPIFY_ORGANIZATION,
 } from "../../_shared/shopify_catalog.ts";
 
 const inputSchema = z.object({
@@ -36,7 +36,7 @@ export function createShopifyProductTool(
         const parsed = inputSchema.parse(input);
         const id = context.organization.id;
         if (
-          id !== SHOPIFY_ORGANIZATION ||
+          !isShopifyOrganization(id) ||
           context.conversation.organization_id !== id ||
           context.agent.organization_id !== id || !context.agent.ai
         ) {

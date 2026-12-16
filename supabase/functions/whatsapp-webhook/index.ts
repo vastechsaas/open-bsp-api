@@ -29,6 +29,7 @@ import {
   uploadToStorage,
 } from "../_shared/media.ts";
 import { whatsappToMarkdown } from "../_shared/markdown.ts";
+import { isPsdfStagingPilot } from "../_shared/psdf_staging_pilot.ts";
 import {
   contactAddressKey,
   prepareContactAddresses,
@@ -109,11 +110,15 @@ function verifyToken(request: Request): Response {
     log.warn("WHATSAPP_VERIFY_TOKEN environment variable not set");
   }
 
-  const params = new URL(request.url).searchParams;
+  const url = new URL(request.url);
+  const params = url.searchParams;
+  const expectedToken = isPsdfStagingPilot(url)
+    ? Deno.env.get("PSDF_STAGING_VERIFY_TOKEN")
+    : VERIFY_TOKEN;
 
   if (
     params.get("hub.mode") === "subscribe" &&
-    params.get("hub.verify_token") === VERIFY_TOKEN
+    !!expectedToken && params.get("hub.verify_token") === expectedToken
   ) {
     return new Response(params.get("hub.challenge"));
   }
@@ -133,15 +138,20 @@ async function validateWebhookSignature(
   request: Request,
   body: string,
 ): Promise<boolean> {
-  if (!APP_ID || !APP_SECRET) {
+  const pilot = isPsdfStagingPilot(new URL(request.url));
+  const pilotSecret = pilot
+    ? Deno.env.get("PSDF_STAGING_APP_SECRET")
+    : undefined;
+  if (pilot && !pilotSecret) return false;
+  if (!pilot && (!APP_ID || !APP_SECRET)) {
     log.warn("META_APP_ID or META_APP_SECRET environment variable not set");
     return false;
   }
 
-  const ids = APP_ID.split("|");
-  const secrets = APP_SECRET.split("|");
+  const ids = APP_ID?.split("|") ?? [];
+  const secrets = APP_SECRET?.split("|") ?? [];
 
-  if (ids.length !== secrets.length) {
+  if (!pilot && ids.length !== secrets.length) {
     log.warn(
       "META_APP_ID and META_APP_SECRET environment variables must have the same number of elements, separated by '|'",
     );
@@ -153,7 +163,7 @@ async function validateWebhookSignature(
   const url = new URL(request.url);
   const appId = url.searchParams.get("app_id");
 
-  if (appId) {
+  if (appId && !pilot) {
     idIndex = ids.indexOf(appId);
 
     if (idIndex === -1) {
@@ -176,7 +186,7 @@ async function validateWebhookSignature(
   try {
     // Create HMAC-SHA256 signature
     const encoder = new TextEncoder();
-    const key = encoder.encode(secrets[idIndex]);
+    const key = encoder.encode(pilotSecret ?? secrets[idIndex]);
     const data = encoder.encode(body);
 
     const cryptoKey = await crypto.subtle.importKey(

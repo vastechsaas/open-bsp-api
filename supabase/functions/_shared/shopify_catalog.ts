@@ -4,6 +4,15 @@ export const SHOPIFY_PROJECT = "https://acifbsuxmpdtlhbsvhlj.supabase.co";
 export const SHOPIFY_STORE = "social-connect-staging.myshopify.com";
 const CLIENT_ID = "e37a6dcc3945c46048ba13021de55d36";
 
+export function isShopifyOrganization(
+  id: string,
+  env = (name: string) => Deno.env.get(name),
+) {
+  return id === SHOPIFY_ORGANIZATION ||
+    (id === "e9e2f0d9-6ee9-437c-bc54-342d2b18b1a4" &&
+      env("SHOPIFY_PSDF_STAGING_ENABLED") === "true");
+}
+
 export function createShopifyCatalog(
   env = (name: string) => Deno.env.get(name),
   fetcher: typeof fetch = fetch,
@@ -12,7 +21,7 @@ export function createShopifyCatalog(
   return async (organizationId: string, search: string) => {
     const secret = env("SHOPIFY_STAGING_SECRET");
     if (
-      organizationId !== SHOPIFY_ORGANIZATION ||
+      !isShopifyOrganization(organizationId, env) ||
       env("SUPABASE_URL") !== SHOPIFY_PROJECT || !secret
     ) {
       throw new Error("Store not configured");

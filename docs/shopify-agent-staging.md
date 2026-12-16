@@ -7,10 +7,51 @@
 - Development store: social-connect-staging.myshopify.com.
 - Agent: Shopify Product Assistant (Staging),
   cd121831-3f24-49fa-93ee-9ab657bf9806.
-- Agent is a draft. The owner deferred AI provider configuration.
-- No provider key is available; real model replies/customer delivery are
-  unverified.
-- Main and Oracle are outside this rollout.
+- The original Shopify organization agent remains a draft.
+- A separately approved PSDF phone canary is active; see below.
+- Main deployments are unchanged. The owner explicitly authorized pausing the
+  legacy PSDF PHP flow on Oracle for this temporary test.
+
+## PSDF phone canary — 16 December 2026
+
+The owner approved disabling PSDF on +92 326 8226510 for staging AI testing. The
+number and its history remain in PSDF ChatBot to Chat Center.
+
+- Staging organization: e9e2f0d9-6ee9-437c-bc54-342d2b18b1a4.
+- Phone-number ID: 1064550806750058.
+- Active agent: Shopify Product Assistant (PSDF Staging),
+  10310b93-0785-4b24-80a9-a60031f0e3bd.
+- Provider: Groq, openai/gpt-oss-20b, Responses protocol.
+- Existing PSDF and Chatbot Runtime staging agents are inactive.
+- PHP company 5 remains active; only bot_flows row 5 is disabled.
+- Phone-level callback:
+  https://acifbsuxmpdtlhbsvhlj.supabase.co/functions/v1/whatsapp-webhook?app_id=880608254784464&pilot=psdf
+- The shared application callback remains unchanged. No other number is
+  rerouted.
+- SHOPIFY_PSDF_STAGING_ENABLED grants this one staging organization access to
+  the approved development-store catalog.
+- Separate PSDF_STAGING_VERIFY_TOKEN and PSDF_STAGING_APP_SECRET secrets apply
+  only to the exact staging project, app ID and explicit pilot route.
+- The temporary Groq key uses existing agent settings, never source control.
+  Remove it after testing; revocation stops the AI replies.
+
+Backups: root-only /var/backups/psdf-shopify-20261216T152125Z/before.json on
+130.61.190.252, plus an encrypted Windows-user-bound staging agent snapshot at
+C:/Users/Hurera
+Mujeeb/.codex/tmp/psdf-shopify-cutover/staging-agents-before.clixml. Operator
+scripts there contain no embedded credentials.
+
+Verified: Meta reports the exact phone override, verification challenge passes,
+the staged sending credential can read the correct phone profile, and only the
+pilot AI is active in this staging organization. Ten focused tests and quick
+backend validation passed. Real WhatsApp replies await the user's test. Earlier
+live Groq/product lookup tests passed without WhatsApp sends.
+
+Restore in order: inactivate pilot AI; remove the phone override only if it
+still equals the pilot URL; restore PHP flow 5's saved active flag; restore the
+two previous staging agent modes from the snapshot. Remove the temporary
+provider key and disable the PSDF catalog flag. Preserve chats and delivery
+outcomes.
 
 ## How it works
 
@@ -64,7 +105,7 @@ checks and voice-service tests/build. The database phase could not connect to
 local Postgres on port 54322. This is not a full validation pass. This slice
 makes no schema changes.
 
-## Finish after an approved test key is available
+## Original organization activation and future rollout
 
 1. Configure the approved provider/model using existing agent settings and
    secret handling. Never expose Shopify credentials to the browser/model.
@@ -79,7 +120,8 @@ makes no schema changes.
 ## Deployment and rollback
 
 Deploy shopify-products and agent-client only to staging using the repository
-import map. No UI build, migration, Node worker or Oracle change is needed.
+import map. The PSDF canary also deploys scoped whatsapp-webhook verification.
+No UI build, migration or Node worker deployment is needed.
 SHOPIFY_STAGING_SECRET remains in staging Edge Function secrets.
 
 Rollback: keep the agent draft/inactive and restore the prior runtime. Do not
