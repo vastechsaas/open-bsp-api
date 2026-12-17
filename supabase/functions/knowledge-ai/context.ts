@@ -21,6 +21,13 @@ const mentions = (text: string, branch: string) =>
   (" " + normalize(text) + " ").includes(" " + normalize(branch) + " ");
 
 export function selectEvidence(rows: Hit[], question: string, prior: string[]) {
+  // An instruction override is not a customer question, even if it names a topic.
+  if (
+    /\b(ignore|override|disregard|forget)\b.{0,60}\b(instructions?|prompts?|rules?)\b/i
+      .test(normalize(question))
+  ) {
+    return { hits: [], reason: "no_match" };
+  }
   const locations = [...new Set(rows.map((r) => r.branch).filter(Boolean))];
   const explicit = locations.filter((b) => mentions(question, b));
   const previous = prior.slice(-4).reverse().map((q) =>
@@ -56,11 +63,21 @@ export async function knowledgeContext(
   prior: string[],
   drafts = false,
 ) {
-  const { data } = await client.rpc("match_knowledge", {
-    p_organization_id: org,
-    p_question: question,
-    p_drafts: drafts,
-  }).throwOnError();
+  const lookup = (text: string) =>
+    client.rpc("match_knowledge", {
+      p_organization_id: org,
+      p_question: text,
+      p_drafts: drafts,
+    }).throwOnError();
+  let { data } = await lookup(question);
+  // Preserve exact aliases, but don't rank topics using incidental connective words.
+  const keywords = question.replace(
+    /\b(and|or|with|from|on|also|would|could|tell)\b/gi,
+    " ",
+  );
+  if (data.length && !data[0].exact_match && keywords !== question) {
+    data = (await lookup(keywords)).data;
+  }
   const result = selectEvidence(data, question, prior);
   const facts = result.hits.map(({ answer, question, branch }) => ({
     answer,

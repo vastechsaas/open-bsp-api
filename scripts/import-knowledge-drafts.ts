@@ -115,7 +115,9 @@ const jobs = seed.nodes.map(
     };
   },
 );
-if (Deno.args[1] === "--apply") {
+if (Deno.args[1] === "--plan-json") {
+  console.log(JSON.stringify(jobs));
+} else if (Deno.args[1] === "--apply") {
   const token = Deno.env.get("STAGING_USER_JWT");
   const key = Deno.env.get("STAGING_ANON_KEY");
   if (!token || !key) throw Error("Missing staging user session");
