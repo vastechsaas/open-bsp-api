@@ -19,6 +19,7 @@ export interface RequestContext {
   contact?: ContactRow;
   agent: AgentRowWithExtra;
   unavailableTools?: string[];
+  previewUsage?: (input: number, output: number) => void;
 }
 
 export interface ResponseContext {

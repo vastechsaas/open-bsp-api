@@ -532,14 +532,14 @@ export class ChatCompletionsHandler
       baseURL,
       apiKey,
       timeout: 30000, // 30 seconds
-      maxRetries: 2,
+      maxRetries: this.context.previewUsage ? 0 : 2,
       defaultHeaders: contextHeaders(this.context),
     });
 
     let response;
 
     let retries = 0;
-    const maxRetries = 3;
+    const maxRetries = this.context.previewUsage ? 0 : 3;
 
     while (true) {
       try {
@@ -591,6 +591,10 @@ export class ChatCompletionsHandler
 
     // Record AI usage in the ledger
     if (response.usage) {
+      this.context.previewUsage?.(
+        response.usage.prompt_tokens,
+        response.usage.completion_tokens,
+      );
       const cost = costs
         ? this.calculateCost(
           response.usage,
