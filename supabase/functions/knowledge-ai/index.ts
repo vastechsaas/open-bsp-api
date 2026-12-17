@@ -10,6 +10,11 @@ import { behaviorSchema, knowledgeContext } from "./context.ts";
 import { generatePreview } from "./preview.ts";
 
 const base = { org: z.string().uuid(), agent: z.string().uuid() };
+export const agentSettings = z.object({
+  kind: z.string().nullish(),
+  protocol: z.string().nullish(),
+  knowledge: z.unknown().optional(),
+});
 export const inputSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
@@ -60,11 +65,7 @@ export async function handle(req: Request) {
         "user_id",
         null,
       ).maybeSingle().throwOnError();
-    const extra = z.object({
-      kind: z.string().nullish(),
-      protocol: z.string().nullish(),
-      knowledge: z.unknown(),
-    }).safeParse(row?.extra ?? {});
+    const extra = agentSettings.safeParse(row?.extra ?? {});
     if (
       !row || !extra.success ||
       ["chatbot_runtime", "external_chatbot"].includes(extra.data.kind ?? "") ||
