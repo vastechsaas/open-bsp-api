@@ -2373,6 +2373,103 @@ export type Database = {
         }
         Relationships: []
       }
+      knowledge_entries: {
+        Row: {
+          disabled: boolean
+          id: string
+          organization_id: string
+          published_version: number | null
+          source_key: string | null
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          disabled?: boolean
+          id?: string
+          organization_id: string
+          published_version?: number | null
+          source_key?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          disabled?: boolean
+          id?: string
+          organization_id?: string
+          published_version?: number | null
+          source_key?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_entries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_entry_revisions: {
+        Row: {
+          action: string
+          actor: string
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          created_at: string
+          entry_id: string
+          organization_id: string
+          question: string
+          restored_from: number | null
+          source: string
+          tags: string[]
+          version: number
+        }
+        Insert: {
+          action: string
+          actor: string
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          created_at?: string
+          entry_id: string
+          organization_id: string
+          question: string
+          restored_from?: number | null
+          source: string
+          tags: string[]
+          version: number
+        }
+        Update: {
+          action?: string
+          actor?: string
+          aliases?: string[]
+          answer?: string
+          branch?: string
+          category?: string
+          created_at?: string
+          entry_id?: string
+          organization_id?: string
+          question?: string
+          restored_from?: number | null
+          source?: string
+          tags?: string[]
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_entry_revisions_organization_id_entry_id_fkey"
+            columns: ["organization_id", "entry_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_entries"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       logs: {
         Row: {
           category: string
@@ -4676,6 +4773,18 @@ export type Database = {
         Args: { p_mapping: Json; p_media: Json; p_template: Json }
         Returns: boolean
       }
+      change_knowledge_entry: {
+        Args: {
+          p_action: string
+          p_content?: Json
+          p_id?: string
+          p_organization_id: string
+          p_restore?: number
+          p_source_key?: string
+          p_version: number
+        }
+        Returns: string
+      }
       claim_campaign_deliveries: {
         Args: { p_limit?: number }
         Returns: {
@@ -5831,6 +5940,32 @@ export type Database = {
           updated_at: string
         }[]
       }
+      list_knowledge_page: {
+        Args: {
+          p_branch?: string
+          p_category?: string
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_state?: string
+        }
+        Returns: {
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          id: string
+          published_version: number
+          question: string
+          source: string
+          state: string
+          tags: string[]
+          total_count: number
+          updated_at: string
+          version: number
+        }[]
+      }
       list_members_page: {
         Args: {
           p_organization_id: string
@@ -6363,6 +6498,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      match_knowledge: {
+        Args: {
+          p_drafts?: boolean
+          p_organization_id: string
+          p_question: string
+        }
+        Returns: {
+          answer: string
+          branch: string
+          entry_id: string
+          exact_match: boolean
+          question: string
+          score: number
+          source: string
+          version: number
+        }[]
+      }
       media_storage_object_size_bytes: {
         Args: { p_metadata: Json }
         Returns: number
@@ -6726,6 +6878,10 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
+      }
+      require_knowledge_admin: {
+        Args: { p_organization_id: string }
+        Returns: undefined
       }
       require_platform_admin: { Args: never; Returns: string }
       resolve_chatbot_webhook_credential: {
@@ -7349,6 +7505,7 @@ export type Database = {
           public: boolean | null
           type: Database["storage"]["Enums"]["buckettype"]
           updated_at: string | null
+          versioning_status: string
         }
         Insert: {
           allowed_mime_types?: string[] | null
@@ -7362,6 +7519,7 @@ export type Database = {
           public?: boolean | null
           type?: Database["storage"]["Enums"]["buckettype"]
           updated_at?: string | null
+          versioning_status?: string
         }
         Update: {
           allowed_mime_types?: string[] | null
@@ -7375,6 +7533,7 @@ export type Database = {
           public?: boolean | null
           type?: Database["storage"]["Enums"]["buckettype"]
           updated_at?: string | null
+          versioning_status?: string
         }
         Relationships: []
       }
@@ -7547,9 +7706,12 @@ export type Database = {
       }
       objects: {
         Row: {
+          archived_at: string | null
           bucket_id: string | null
           created_at: string | null
           id: string
+          is_delete_marker: boolean
+          is_versioned: boolean
           last_accessed_at: string | null
           metadata: Json | null
           name: string | null
@@ -7561,9 +7723,12 @@ export type Database = {
           version: string | null
         }
         Insert: {
+          archived_at?: string | null
           bucket_id?: string | null
           created_at?: string | null
           id?: string
+          is_delete_marker?: boolean
+          is_versioned?: boolean
           last_accessed_at?: string | null
           metadata?: Json | null
           name?: string | null
@@ -7575,9 +7740,12 @@ export type Database = {
           version?: string | null
         }
         Update: {
+          archived_at?: string | null
           bucket_id?: string | null
           created_at?: string | null
           id?: string
+          is_delete_marker?: boolean
+          is_versioned?: boolean
           last_accessed_at?: string | null
           metadata?: Json | null
           name?: string | null
