@@ -1,6 +1,11 @@
 import { strict as assert } from "node:assert";
 import { behaviorSchema, knowledgeContext, selectEvidence } from "./context.ts";
-import { inputSchema } from "./index.ts";
+import { agentSettings, inputSchema } from "./index.ts";
+Deno.test("lookup accepts an existing agent before Behavior is configured", () => {
+  const settings = agentSettings.parse({ protocol: "responses" });
+  assert.equal(settings.knowledge, undefined);
+  assert.equal(behaviorSchema.safeParse(settings.knowledge).success, false);
+});
 const row = {
   question: "Hours",
   answer: "General",
