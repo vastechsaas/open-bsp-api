@@ -426,14 +426,14 @@ export class ResponsesHandler
       baseURL,
       apiKey,
       timeout: 30000,
-      maxRetries: 2,
+      maxRetries: this.context.previewUsage ? 0 : 2,
       defaultHeaders: contextHeaders(this.context),
     });
 
     let response: ResponsesResponse;
 
     let retries = 0;
-    const maxRetries = 3;
+    const maxRetries = this.context.previewUsage ? 0 : 3;
     let input = request.input;
 
     while (true) {
@@ -480,6 +480,10 @@ export class ResponsesHandler
 
     // Record AI usage in the ledger.
     if (response.usage) {
+      this.context.previewUsage?.(
+        response.usage.input_tokens,
+        response.usage.output_tokens,
+      );
       const cost = costs
         ? this.calculateCost(
           response.usage,

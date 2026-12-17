@@ -16,6 +16,7 @@ import {
   type WebhookPayload,
 } from "../_shared/supabase.ts";
 import { ProtocolFactory } from "./protocols/index.ts";
+import { behaviorSchema, knowledgeContext } from "../knowledge-ai/context.ts";
 import { callTool, initMCP, type MCPServer } from "./tools/mcp.ts";
 import { Toolbox } from "./tools/index.ts";
 import { z } from "zod";
@@ -491,6 +492,41 @@ Deno.serve(async (req) => {
   let shouldContinue = true;
 
   try {
+    // Off by default. Resolve one snapshot per incoming turn, never once per
+    // tool iteration. Neither publishing nor saving settings activates an agent.
+    const binding = behaviorSchema.safeParse(
+      (agent.extra as { knowledge?: unknown }).knowledge,
+    );
+    if (
+      Deno.env.get("KNOWLEDGE_AI_LIVE") === "true" && binding.success &&
+      binding.data.enabled && agent.extra.mode === "active" &&
+      agent.extra.protocol !== "a2a"
+    ) {
+      const prior = messages.filter((m) =>
+        m.direction === "incoming" && m.id !== incoming.id
+      )
+        .flatMap((m) =>
+          m.content.type === "text" ? [m.content.text.slice(0, 1000)] : []
+        ).slice(-4);
+      const question = newestMessage.content.type === "text"
+        ? newestMessage.content.text
+        : "";
+      const knowledge = await knowledgeContext(
+        client,
+        incoming.organization_id,
+        binding.data,
+        question,
+        prior,
+      );
+      context.agent = {
+        ...agent,
+        extra: {
+          ...agent.extra,
+          instructions: [agent.extra.instructions, knowledge.instructions]
+            .filter(Boolean).join("\n\n"),
+        },
+      };
+    }
     // Basic ReAct algorithm: stop if no tool uses are found.
     while (shouldContinue) {
       iteration++;
