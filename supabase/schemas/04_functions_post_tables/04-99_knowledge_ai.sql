@@ -165,6 +165,10 @@ begin
     select r.* from public.knowledge_entries e join public.knowledge_entry_revisions r
       on r.entry_id=e.id and r.version=case when p_drafts then e.version else e.published_version end
     where e.organization_id=p_organization_id and not e.disabled
+      and not exists(select 1 from public.knowledge_document_answers l
+        join public.knowledge_document_versions v on v.id=l.version_id
+        join public.knowledge_documents d on d.id=v.document_id
+        where l.entry_id=e.id and d.disabled)
   ), ranked as (
     select r.*,
       exists(select 1 from unnest(array_append(r.aliases,r.question)) a

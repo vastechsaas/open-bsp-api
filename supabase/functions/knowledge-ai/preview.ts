@@ -15,6 +15,7 @@ export async function generatePreview(
   instructions: string,
   question: string,
   prior: string[],
+  maxTokens = 400,
 ) {
   const extra = row.extra as AgentRowWithExtra["extra"];
   if (
@@ -35,7 +36,7 @@ export async function generatePreview(
       extra: {
         ...extra,
         tools: [],
-        max_tokens: 400,
+        max_tokens: Math.max(100, Math.min(1800, maxTokens)),
         multi_message_response: false,
       },
     },

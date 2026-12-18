@@ -83,6 +83,11 @@ verify_jwt = false
 import_map = "./functions/deno.json"
 entrypoint = "./functions/knowledge-ai/index.ts"
 
+[functions.knowledge-documents]
+verify_jwt = false
+import_map = "./functions/knowledge-documents/deno.json"
+entrypoint = "./functions/knowledge-documents/index.ts"
+
 [functions.agent-client]
 verify_jwt = false
 import_map = "./functions/deno.json"

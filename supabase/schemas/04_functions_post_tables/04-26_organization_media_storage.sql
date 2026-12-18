@@ -9,7 +9,7 @@ as $$
 declare
   path_parts text[];
 begin
-  if p_bucket_id is distinct from 'media' or p_name is null then
+  if p_bucket_id not in ('media','knowledge-documents') or p_bucket_id is null or p_name is null then
     return null;
   end if;
 
@@ -17,7 +17,7 @@ begin
 
   if cardinality(path_parts) < 4
     or path_parts[1] <> 'organizations'
-    or path_parts[3] <> 'attachments'
+    or path_parts[3] <> (case when p_bucket_id='knowledge-documents' then 'knowledge' else 'attachments' end)
     or nullif(path_parts[4], '') is null
   then
     return null;
