@@ -61,3 +61,23 @@ with a verified Windows CurrentUser-encrypted archive. Restore compatible
 function/UI versions if needed, but keep the backend send gates until feature
 states are reconciled. Do not drop retained data, log out devices or silently
 release old failed output. Production needs separate approval.
+
+## Staging delivery evidence
+
+- Backend implementation: 7b83625; UI: bedb8a6, fast-forwarded into
+  meta_vista_frontend. Backend remains on its feature branch and is deployed
+  selectively: merging the old backend staging baseline would also redeploy
+  unrelated webhook pilot routing. No Main merge.
+- Applied generated migrations 20261218192649, 20261218193845, 20261218194621 to
+  the confirmed staging project only.
+- Full database run: 72 files; after fixing the concrete failures, all eight
+  affected legacy suites passed. Final feature-control suite: 32 assertions
+  passed, including successful fenced AI persistence and disabled final send.
+- Remote rollback-only smoke passed. Before/after fingerprints confirm all 13
+  organizations, six AI configurations, one bot binding, two QR sessions and
+  document settings unchanged. Existing integration overrides are preserved; AI
+  availability initialized for 13 existing organizations.
+- Deployed ACTIVE function versions: agent-client 164, knowledge-ai 5,
+  knowledge-documents 3, whatsapp-dispatcher 54, instagram-dispatcher 95.
+- Live-device/user acceptance remains a review step; no accounts paired,
+  customer messages sent or provider calls made for acceptance.
