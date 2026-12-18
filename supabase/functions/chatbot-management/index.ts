@@ -683,7 +683,7 @@ app.put(
     const client = serviceClient();
     const { data, error } = await client
       .from("chatbot_flow_versions")
-      .update({ editor_graph: payload.editor_graph as Json })
+      .update({ editor_graph: payload.editor_graph as NonNullable<Json> })
       .eq("organization_id", payload.organization_id)
       .eq("flow_id", flowId(c))
       .eq("id", payload.version_id)

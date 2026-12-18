@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 
-ROOT = Path("/opt/openbsp/whatsapp-web-staging")
+from runtime import ROOT
 
 
 def main():
@@ -32,7 +32,7 @@ def main():
     with os.fdopen(descriptor, "w") as stream:
         stream.write("BRIDGE_IMAGE=" + args.image + "\n")
     replacement.replace(env)
-    print("Reviewed image pinned; previous release, staging token and session data retained")
+    print("Reviewed image pinned; previous release, dedicated token and session data retained")
 
 
 if __name__ == "__main__":

@@ -179,7 +179,7 @@ export async function handleWhatsAppWebDispatch(request: Request) {
               : "Check the linked device, account permissions and attachment before sending again.",
           },
         }],
-      } as Json,
+      } as NonNullable<Json>,
     }).eq("id", message.id).is("status->>sent", null).throwOnError();
     return Response.json({ needs_review: uncertain });
   }

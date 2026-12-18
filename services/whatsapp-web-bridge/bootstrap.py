@@ -7,7 +7,7 @@ import re
 import secrets
 
 
-ROOT = Path("/opt/openbsp/whatsapp-web-staging")
+from runtime import ROOT
 
 
 def main():
@@ -17,7 +17,7 @@ def main():
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", args.image):
         raise SystemExit("Use the inspected immutable Docker image ID")
     if os.geteuid() != 0 or Path.cwd().resolve() != ROOT:
-        raise SystemExit("Run as root from the dedicated staging runtime directory")
+        raise SystemExit("Run as root from the selected runtime directory")
     data = ROOT / "data"
     if data.is_symlink():
         raise SystemExit("Refusing a symlink for session storage")
@@ -30,11 +30,11 @@ def main():
     except FileExistsError:
         if env.is_symlink() or env.stat().st_mode & 0o077:
             raise SystemExit("Existing credential file permissions require review")
-        print("Existing staging credential retained; no rotation performed")
+        print("Existing dedicated credential retained; no rotation performed")
     else:
         with os.fdopen(descriptor, "w") as stream:
             stream.write("BRIDGE_TOKEN=" + secrets.token_hex(32) + "\n")
-        print("Dedicated staging credential created with owner-only permissions")
+        print("Dedicated dedicated credential created with owner-only permissions")
     compose_env = ROOT / ".env"
     try:
         descriptor = os.open(compose_env, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)

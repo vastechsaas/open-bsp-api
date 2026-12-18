@@ -1,0 +1,112 @@
+[
+  {
+    "path": "supabase/functions/_shared/chatbot/conversation_episode.ts",
+    "base": "46f39b3f0303ee602f9eb9c267525c06fcda3a9d827807831106090576d60d4e",
+    "current": "a9603f10e8ff4fa5e4898b0120e0d9d50b124393f873f07b50ea5f4bb4360bb7"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/conversation_lifecycle.ts",
+    "base": "5ba060f84827bc42554764e27bc26c7a9b3f4dbe1c4b3c7c6659c9a2baf068b5",
+    "current": "f5553c0795f91b82c725b79b5a173957c44976060b299193dcc8393aeb9dc95d"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/linked_device.ts",
+    "base": null,
+    "current": "211e7a5fe890c71cceea21aa3f585c972448d42f823f2b6018fb8dcbcdbade5d"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/linked_device_worker.ts",
+    "base": null,
+    "current": "a6b351ec786e169d4041af51e5e956f55c7075c4355219ef3a20a48d2a99f819"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/node_bridge_client.ts",
+    "base": "ce5194607b6f0436c2412ec3176bb9bb950b0bffe4a35da89420a4472e24b741",
+    "current": "cd607d607484df69f91caadad0d0e5d8c8bfd938a8d6bb3cdd5aa27f8f071c88"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/node_bridge_processor.ts",
+    "base": "d0b6da5eaced5f474d242965661d8785a64a6daff04cd0f2836389a9ea6c4ddd",
+    "current": "f57eca988611d64996c35a6cd71527b205184f573686813c1adb66aaf9912758"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/support_request.ts",
+    "base": "88c3a36299ae37c8e61d80a2682f1f81539a3004c501c718c9e77330885a97e5",
+    "current": "c4df3060cda8cb5cfd371c5d5e8aa7bb6665e6dee77faab2dcf2fdabbf3b34ea"
+  },
+  {
+    "path": "supabase/functions/_shared/chatbot/whatsapp_account_sync.ts",
+    "base": "0db9a721c917412e889060a12c13ac2c1f492d62eb45c4226590bb85c85891b6",
+    "current": "4ba6bf994b71cdddc02fc32b3dc0e09aab898c451273b4394007270f5d881d40"
+  },
+  {
+    "path": "supabase/functions/_shared/db_types.ts",
+    "base": "d42f0594eedff3750ad141d13cb642663f3b8f842579abe5775c411592713b6e",
+    "current": "17b98c9257ee0f83f03b3ffb3bddabcf2975f6e6b9f92e9e73e9fc842308f065"
+  },
+  {
+    "path": "supabase/functions/_shared/integration_availability.ts",
+    "base": "0460d186dbe0c82e5d069119bb8543b5339239a6ce0b511d8dd6bf297180f90e",
+    "current": "8da694eb9462503d4aa7d0ac48de1a5dac6b551778ddefef48dc50a8fe32282f"
+  },
+  {
+    "path": "supabase/functions/_shared/types/extra_types.ts",
+    "base": "7cbe001ed57a739c337ce60a7eec67fc2ceddc5ba231e6b75eccbd575ae122ce",
+    "current": "6907c2bb8cb0b5e12e87890e7a011bacfd6c39d446352801a1834cc3655081d4"
+  },
+  {
+    "path": "supabase/functions/_shared/whatsapp_web.ts",
+    "base": null,
+    "current": "dba84d6f8c91e3244c78ebaaf90f9546a3482b08f6b3cc92ae4415831eabcdc3"
+  },
+  {
+    "path": "supabase/functions/agent-client/index.ts",
+    "base": "fa2da1063e84b9ab7e11f40b35cf8e09f63eb1f457c4cfd33b3db2376edfcfd0",
+    "current": "caf631684a2998f59760181bf521b4f7f55f9f49a4bc17554004be5880ce6265"
+  },
+  {
+    "path": "supabase/functions/campaign-log-export/csv.ts",
+    "base": "1ecf3b18d6005149cc73bbd05a60dcfe7813b3f9d5257e59e00e1e1df6c3230c",
+    "current": "7d93281af49335e75d69a4c474a13a39884c86b9faa02b74a16cf5f35e1d58e1"
+  },
+  {
+    "path": "supabase/functions/chatbot-management/index.ts",
+    "base": "3bb5bb7a1e52dce4bfebd0e2bec772ff3df4d98e23c16a16389540dd8540a4d5",
+    "current": "e0e56f15dfab5c86265faa95736a830bfb2f009a6ce180b9a383a8100e9ed0f6"
+  },
+  {
+    "path": "supabase/functions/media-preprocessor/index.ts",
+    "base": "39473ea66fe17d1f7334fabd6cb7fe0bbde40f50f2926a25fe38aad546ca3f13",
+    "current": "b48e38c486255a80279d7a96a2762a8cdc5731272665f23a37b57851af61db24"
+  },
+  {
+    "path": "supabase/functions/node-chatbot-bridge-worker/index.ts",
+    "base": "48a924efd91b8b59f195c6387765ef1efe90bc362e9ffda3058c75fedf50bf46",
+    "current": "43a415731b4377ec6fc98a8b7ac53a2f593287baff08d3ccfa454bedfa89313d"
+  },
+  {
+    "path": "supabase/functions/whatsapp-management/templates.ts",
+    "base": "93dac58fb368e6bfd95fe540811e6da0f899a6b497ea95e9b84f63b933c9ed67",
+    "current": "1e9ffcace93b4e1c0d9275d76c7a737d047ef1601fe048c8da71e8666d1e08b6"
+  },
+  {
+    "path": "supabase/functions/whatsapp-web-chatbot/index.ts",
+    "base": null,
+    "current": "b698d44b2530054c8c8c368f669225eb7f6be349e77ac3fc17eceef3b53130f3"
+  },
+  {
+    "path": "supabase/functions/whatsapp-web-dispatcher/index.ts",
+    "base": null,
+    "current": "d577b095df7eee3686b4a1e0c7fc1cf2da5e5642b2fe53975c5acdce2b5d3d52"
+  },
+  {
+    "path": "supabase/functions/whatsapp-web-management/index.ts",
+    "base": null,
+    "current": "391351827c62509444ad4f6424882e322d068524e5046abe8551438ba276a6cb"
+  },
+  {
+    "path": "supabase/functions/whatsapp-web-webhook/index.ts",
+    "base": null,
+    "current": "b83ddf530065f2e19ba5269df3df77d3231a3335208c7980c219622e857afb57"
+  }
+]

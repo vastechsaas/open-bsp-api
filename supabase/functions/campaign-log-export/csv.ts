@@ -81,13 +81,13 @@ export function csvRow(job: ExportDefinition, row: ExportRow): string {
   const preview = campaignReplyPreview({
     name: "",
     organization_address: "",
-    template: job.template,
-    template_variable_mapping: job.mapping,
+    template: job.template ?? {},
+    template_variable_mapping: job.mapping ?? {},
     carousel_media: [],
   }, {
     contact_address: row.recipient,
     name: row.recipient_name,
-    variables: row.variables,
+    variables: row.variables ?? {},
   }, job.organization_id);
   const links = (items: typeof preview.links) =>
     items.map((link) => `${link.label}: ${link.url}`).join("\n");

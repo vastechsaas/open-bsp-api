@@ -9,15 +9,15 @@ import shutil
 import sqlite3
 
 
-ROOT = Path("/opt/openbsp/whatsapp-web-staging")
+from runtime import ROOT
 
 
 def main():
     if os.geteuid() != 0 or Path.cwd().resolve() != ROOT:
-        raise SystemExit("Run as root from the dedicated staging runtime directory")
+        raise SystemExit("Run as root from the selected runtime directory")
     source = ROOT / "data/whatsmeow.db"
     if not source.is_file() or source.is_symlink():
-        raise SystemExit("Expected private staging SQLite file is unavailable")
+        raise SystemExit("Expected private selected SQLite file is unavailable")
     destination = ROOT / "backups"
     if destination.is_symlink():
         raise SystemExit("Refusing a symlink for private backups")
@@ -36,7 +36,7 @@ def main():
             if copy.execute("pragma integrity_check").fetchone() != ("ok",):
                 raise SystemExit("Backup integrity check failed; do not restore it")
     partial.rename(target)
-    print("Consistent owner-only staging session backup created: " + target.name)
+    print("Consistent owner-only selected session backup created: " + target.name)
 
 
 if __name__ == "__main__":

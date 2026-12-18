@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from runtime import ROOT, PROJECT, PORT, ORIGIN
 import subprocess
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -17,7 +18,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--https", action="store_true")
     args = parser.parse_args()
-    root = Path("/opt/openbsp/whatsapp-web-staging")
+    root = ROOT
     env = dict(
         line.split("=", 1)
         for line in (root / "runtime.env").read_text().splitlines()
@@ -43,8 +44,8 @@ def main():
         "no default backend receiver": settings.get("OPENBSP_URL", "") == "",
         "no production service credentials": not any(key.startswith(("SUPABASE_", "META_", "INSTAGRAM_", "CLOUDAMQP_")) for key in settings),
         "dedicated token": settings.get("BRIDGE_TOKEN") == token and len(token) == 64,
-        "loopback-only diagnostic port": host["PortBindings"] == {"8081/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8096"}]},
-        "no production database network": set(info["NetworkSettings"]["Networks"]) == {"proxy_default", "openbsp-whatsapp-web-staging_bridge-private"},
+        "loopback-only diagnostic port": host["PortBindings"] == {"8081/tcp": [{"HostIp": "127.0.0.1", "HostPort": PORT}]},
+        "no production database network": set(info["NetworkSettings"]["Networks"]) == {"proxy_default", PROJECT + "_bridge-private"},
         "payload logging disabled": host["LogConfig"]["Type"] == "none",
     }
     for label, passed in checks.items():
@@ -52,9 +53,9 @@ def main():
             raise SystemExit("FAIL isolation check: " + label)
         print("PASS " + label)
     origin = (
-        "https://socialbase.socialconnect.vastech.biz/whatsapp-web-staging"
+        ORIGIN
         if args.https
-        else "http://127.0.0.1:8096"
+        else "http://127.0.0.1:" + PORT
     )
     opener = build_opener(NoRedirect(), ProxyHandler({}))
     checks = [

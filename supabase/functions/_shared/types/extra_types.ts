@@ -116,7 +116,6 @@ export type WhatsAppWebOrganizationAddressExtra = {
   connection_issue?: "logged_out" | "temporary_ban" | null;
 };
 
-
 export type ConversationExtra = {
   memory?: Memory;
   paused?: string;

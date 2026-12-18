@@ -2,7 +2,8 @@ create type public.direction as enum ('incoming', 'outgoing', 'internal');
 
 create type public.service as enum (
   'whatsapp',
-  'instagram',  'whatsapp-web',
+  'instagram',
+  'whatsapp-web',
   'local',
   'slack',
   'discord',

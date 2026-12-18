@@ -556,7 +556,7 @@ export async function editTemplateRecord(
     .update({
       category: (remoteTemplate?.category || template.category).toLowerCase(),
       components: (canonicalRemoteTemplate?.components ||
-        canonicalTemplate.components) as unknown as Json,
+        canonicalTemplate.components) as unknown as NonNullable<Json>,
       ...(remoteTemplate
         ? {
           status: remoteTemplate.status.toLowerCase(),
@@ -690,12 +690,12 @@ export async function createTemplateDraft(
       name: template.name,
       language: template.language,
       category: template.category.toLowerCase(),
-      components: canonicalTemplate.components as unknown as Json,
+      components: canonicalTemplate.components as unknown as NonNullable<Json>,
       status: "draft",
       media_assets: parseCarouselDraftAssets(
         mediaAssets,
         organizationId,
-      ) as unknown as Json,
+      ) as unknown as NonNullable<Json>,
     })
     .select()
     .single();
@@ -726,13 +726,13 @@ export async function updateTemplateDraft(
       name: template.name,
       language: template.language,
       category: template.category.toLowerCase(),
-      components: canonicalTemplate.components as unknown as Json,
+      components: canonicalTemplate.components as unknown as NonNullable<Json>,
       ...(mediaAssets !== undefined
         ? {
           media_assets: parseCarouselDraftAssets(
             mediaAssets,
             organizationId,
-          ) as unknown as Json,
+          ) as unknown as NonNullable<Json>,
         }
         : {}),
     })
@@ -838,8 +838,8 @@ export async function submitTemplateDraft(
       name: template.name,
       language: template.language,
       category: metaTemplate.category.toLowerCase(),
-      components: canonicalTemplate.components as unknown as Json,
-      media_assets: assets as unknown as Json,
+      components: canonicalTemplate.components as unknown as NonNullable<Json>,
+      media_assets: assets as unknown as NonNullable<Json>,
       external_id: metaTemplate.id,
       status,
       rejection_reason: null,
@@ -905,7 +905,7 @@ export async function syncTemplates(
       category: template.category.toLowerCase(),
       status: template.status.toLowerCase(),
       components: stripTemplateMediaHandles(template)
-        .components as unknown as Json,
+        .components as unknown as NonNullable<Json>,
       rejection_reason: template.rejected_reason || null,
       synced_at: syncedAt,
     }));
