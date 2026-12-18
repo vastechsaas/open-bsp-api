@@ -425,7 +425,7 @@ export class ResponsesHandler
     const openai = new OpenAI({
       baseURL,
       apiKey,
-      timeout: 30000,
+      timeout: this.context.previewUsage ? 25000 : 30000,
       maxRetries: this.context.previewUsage ? 0 : 2,
       defaultHeaders: contextHeaders(this.context),
     });

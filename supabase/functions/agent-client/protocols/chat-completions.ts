@@ -531,7 +531,7 @@ export class ChatCompletionsHandler
     const openai = new OpenAI({
       baseURL,
       apiKey,
-      timeout: 30000, // 30 seconds
+      timeout: this.context.previewUsage ? 25000 : 30000,
       maxRetries: this.context.previewUsage ? 0 : 2,
       defaultHeaders: contextHeaders(this.context),
     });
