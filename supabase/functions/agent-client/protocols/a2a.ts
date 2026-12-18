@@ -1,4 +1,5 @@
 import ky from "ky";
+import { requireAIAvailable } from "../../_shared/feature_controls.ts";
 import { type Part } from "../../_shared/supabase.ts";
 import type {
   AgentProtocolHandler,
@@ -221,6 +222,11 @@ export class A2AHandler
   }
 
   async sendRequest(request: SendTaskRequest): Promise<SendTaskResponse> {
+    this.context.featureRevision = await requireAIAvailable(
+      this.client,
+      this.context.organization.id,
+      this.context.featureRevision,
+    );
     const { agent } = this.context;
 
     if (!agent.extra.api_url) {

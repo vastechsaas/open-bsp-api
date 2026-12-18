@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { requireAIAvailable } from "../../_shared/feature_controls.ts";
 import type {
   LocalToolInfo,
   MessageInsert,
@@ -18,6 +19,7 @@ import type { AgentTool } from "../index.ts";
 import * as log from "../../_shared/logger.ts";
 import { getFileMetadata } from "../../_shared/media.ts";
 import { serializePartAsXML } from "./serializer.ts";
+import { requiresBusinessKnowledgeLookup } from "../tools/business-knowledge.ts";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { inspect } from "node:util";
@@ -89,6 +91,7 @@ const RESPOND_TOOL: ResponsesTool = {
 };
 
 export interface ResponsesRequest {
+  knowledgeLookupRequired?: boolean;
   input: ResponseInputItem[];
   tools: ResponsesTool[];
   instructions: string;
@@ -335,7 +338,14 @@ export class ResponsesHandler
       tools.push(RESPOND_TOOL);
     }
 
-    return Promise.resolve({ input, tools, instructions });
+    return Promise.resolve({
+      input,
+      tools,
+      instructions,
+      ...(this.tools.some((t) => t.name === "business_knowledge") && {
+        knowledgeLookupRequired: requiresBusinessKnowledgeLookup(this.context),
+      }),
+    });
   }
 
   private calculateCost(
@@ -364,6 +374,11 @@ export class ResponsesHandler
     const { agent, organization } = this.context;
 
     let provider = agent.extra.api_url;
+    this.context.featureRevision = await requireAIAvailable(
+      this.client,
+      organization.id,
+      this.context.featureRevision,
+    );
     let baseURL = agent.extra.api_url;
     let apiKey = agent.extra.api_key;
     let model = agent.extra.model;
@@ -445,7 +460,9 @@ export class ResponsesHandler
           temperature: agent.extra.temperature ?? undefined,
           max_output_tokens: agent.extra.max_tokens ?? undefined,
           tools: request.tools.length ? request.tools : undefined,
-          tool_choice: multiMessageResponse(this.context)
+          tool_choice: request.knowledgeLookupRequired
+            ? { type: "function", name: "business_knowledge" }
+            : multiMessageResponse(this.context)
             ? "required"
             : undefined,
           parallel_tool_calls: request.tools.length ? true : undefined,

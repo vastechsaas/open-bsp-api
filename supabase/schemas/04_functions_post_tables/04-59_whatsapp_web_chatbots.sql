@@ -10,11 +10,11 @@ begin
   if not found then return null; end if;
   select * into strict a from public.whatsapp_web_accounts
     where organization_id=p_organization_id and address=p_address;
-  current_connected := c.enabled and a.link_connected and not a.logout_pending
+  current_connected := public.organization_feature_enabled(p_organization_id,'whatsapp_web') and c.enabled and a.link_connected and not a.logout_pending
     and public.is_organization_active(p_organization_id)
     and exists(select 1 from public.organizations_addresses where organization_id=p_organization_id
       and address=p_address and service='whatsapp-web' and status='connected');
-  reset_required := c.generation<>a.pairing_id or not c.enabled or a.logout_pending
+  reset_required := not public.organization_feature_enabled(p_organization_id,'whatsapp_web') or c.generation<>a.pairing_id or not c.enabled or a.logout_pending
     or not public.is_organization_active(p_organization_id)
     or not exists(select 1 from public.organizations_addresses where organization_id=p_organization_id
       and address=p_address and status='connected');
@@ -66,7 +66,7 @@ begin
     or nullif(btrim(new.content->>'text'),'') is null then return new; end if;
   select * into c from public.whatsapp_web_bot_accounts where organization_id=new.organization_id
     and address=new.organization_address and enabled and connected;
-  if not found or not public.is_organization_active(new.organization_id)
+  if not found or not public.organization_feature_enabled(new.organization_id,'whatsapp_web') or not public.is_organization_active(new.organization_id)
     or not exists(select 1 from public.chatbot_node_bridges r join public.chatbot_flow_versions v
       on v.organization_id=r.organization_id and v.id=r.flow_version_id and v.flow_id=r.flow_id and v.status='published'
       join public.chatbot_flows f on f.organization_id=r.organization_id and f.id=r.flow_id and f.status='active'
@@ -114,7 +114,7 @@ begin
     or j.lease_until>clock_timestamp() then return null; end if;
   select * into strict c from public.whatsapp_web_bot_accounts where organization_id=j.organization_id and address=j.address;
   if c.revision<>j.revision or c.generation<>j.generation
-    or (j.kind='inbound' and (not c.enabled or not c.connected or not public.is_organization_active(c.organization_id)
+    or (j.kind='inbound' and (not public.organization_feature_enabled(c.organization_id,'whatsapp_web') or not c.enabled or not c.connected or not public.is_organization_active(c.organization_id)
       or exists(select 1 from public.messages m join public.contacts_addresses ca
         on ca.organization_id=m.organization_id and ca.address=m.contact_address
         where m.id=j.source_message_id and ca.status='blocked'))) then

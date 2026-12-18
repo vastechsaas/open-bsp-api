@@ -1,0 +1,130 @@
+{
+  "name": "shop_optica_staging",
+  "version": "2026-12-17-draft-3",
+  "review_status": "draft",
+  "source_document_url": "https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ",
+  "nodes": [
+    {
+      "id": "optica.hours",
+      "topic": "opening_hours",
+      "question_ids": ["Q1", "Q2", "Q4"],
+      "review_status": "website_observation",
+      "answer": "For general hours, answer directly: Our website lists general shop hours of 11 AM to 7 PM every day. This is not a verified schedule for any individual branch. Never say that DHA Phase 6 or another named branch follows these hours, is open on Sunday or has a doctor available. For a branch-specific question, distinguish the published general hours from the unconfirmed branch schedule. No Friday prayer-break intervals are known. Do not redirect a general hours question to support or claim open-now status.",
+      "facts": {
+        "published_general_hours": "11 AM to 7 PM, every day",
+        "scope": "General hours displayed on the contact page; individual branch exceptions and doctor schedules are not specified"
+      },
+      "source_urls": ["https://shopoptica.com/pages/contact"]
+    },
+    {
+      "id": "optica.doctor",
+      "topic": "doctor_schedule",
+      "question_ids": ["Q3", "Q6"],
+      "review_status": "review_required",
+      "answer": "Which branch and day are you planning to visit? Doctor schedules and appointment requirements need confirmation with that branch. Retail hours do not establish doctor availability. No booking or walk-in availability can be promised.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.preparation",
+      "topic": "preparation",
+      "question_ids": ["Q5"],
+      "review_status": "review_required",
+      "answer": "Are you asking about a new order or glasses you have already ordered? A preparation time is not confirmed. For an existing order, contact the branch where you ordered for the confirmed collection date. Do not confuse preparation with shipping time or claim order access.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.glasses",
+      "topic": "glasses",
+      "question_ids": ["Q9"],
+      "review_status": "review_required",
+      "answer": "Are you looking for everyday prescription glasses or sunglasses? Ask about style or budget, or request a product link/name. This question is a clarification, not confirmation that a type or item is available. Actual Optica product information is not connected to this staging demo catalog.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.spectacle-lenses",
+      "topic": "spectacle_lenses",
+      "question_ids": ["Q11"],
+      "review_status": "review_required",
+      "answer": "Are you asking about spectacle lenses or contact lenses? For spectacle lenses, ask what the customer is looking for. The branch must confirm supported lens options and the full quotation. Do not invent coatings, interpret a prescription or recommend a power.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.prices",
+      "topic": "prices",
+      "question_ids": ["Q12"],
+      "review_status": "review_required",
+      "answer": "Are you asking about a frame only, lenses only or a complete pair? No approved Optica starting prices or service prices are configured. A listed frame price does not establish a complete-pair price. The connected Shopify store contains development samples, not Optica inventory; never present its sample prices as Optica quotations.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.product-enquiry",
+      "topic": "product_enquiry",
+      "question_ids": ["Q10"],
+      "review_status": "review_required",
+      "answer": "Please share the Optica product link or name. If you only have a photo, ask for any visible name/code. Do not claim a photo is an exact match or that the Optica product catalog is connected. Shopify lookups in this pilot are only development-store demonstrations.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.colored-contacts",
+      "topic": "colored_contacts",
+      "question_ids": ["Q7"],
+      "review_status": "review_required",
+      "answer": "Do you have a brand or color in mind? Request a name or product link. No confirmed Optica brand list or stock is configured; ask the branch to confirm. Do not infer stock from category names or use sample Shopify data as real Optica availability.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.transparent-contacts",
+      "topic": "transparent_contacts",
+      "question_ids": ["Q8"],
+      "review_status": "review_required",
+      "answer": "Are you looking for a particular transparent contact-lens brand or product? Request its name/link. Available options need branch confirmation; do not select a prescription or infer replacement schedules, suitability or stock.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.powered-colored-contacts",
+      "topic": "powered_colored_contacts",
+      "question_ids": ["Q13"],
+      "review_status": "review_required",
+      "answer": "Availability must be confirmed for the exact brand, color and power. Request the product name/link or offer the branch contact. Do not confirm yes/no without a reliable result, infer power from a photo or give prescription advice.",
+      "facts": {},
+      "source_urls": []
+    },
+    {
+      "id": "optica.branches",
+      "topic": "branches",
+      "question_ids": ["Q14", "Q15", "Q16"],
+      "review_status": "website_observation",
+      "answer": "Give the requested address directly from facts. For Islamabad, answer: Our website lists the Islamabad branch at Shop #12, Beverly Center, F-6/1, Blue Area, Islamabad 44000. Do not say the address is unknown, ask which city when Islamabad was already supplied, or redirect an address question to support. When no city/branch is given, ask which location is convenient. Current open-now status and branch-specific hours are separate questions. The hospital entry is not established as a retail shop.",
+      "facts": {
+        "DHA Phase 3, Lahore": "182-Y, Street 12, Y Block, DHA Phase 3, Lahore 54000",
+        "DHA Phase 6, Lahore": "102-MB, Shabbir Sharif Road, DHA Phase 6, Lahore",
+        "Gulberg III / Liberty, Lahore": "97-D1, Gulberg III, near Liberty Roundabout, Lahore 54000",
+        "Kasoori Road, Lahore": "Shop 2, Ground Floor, 1A-3, Amaan Square, Mian Mehmood Ali Kasoori Road, Block A3, Gulberg III, Lahore 54000",
+        "Packages Mall, Lahore": "2nd Floor, Packages Mall, Main Walton Road, Nishtar Town, Lahore 54750",
+        "International Eye Hospital, Lahore": "Plot 109, International Eye Hospital, Block C2, Gulberg III, Lahore 54660",
+        "Beverly Center, Islamabad": "Shop #12, Beverly Center, F-6/1, Blue Area, Islamabad 44000"
+      },
+      "source_urls": ["https://shopoptica.com/pages/store-location"]
+    },
+    {
+      "id": "optica.support",
+      "topic": "support",
+      "question_ids": [],
+      "review_status": "website_observation",
+      "answer": "These are publicly listed contacts, not a guarantee of immediate service. Offer a contact when information is unconfirmed. Do not claim an automated transfer, callback or booking. Never give the PSDF test number as an Optica support number.",
+      "facts": {
+        "published_whatsapp": "+92 42 35694666",
+        "published_email": "info@shopoptica.com"
+      },
+      "source_urls": ["https://shopoptica.com/pages/contact"]
+    }
+  ]
+}

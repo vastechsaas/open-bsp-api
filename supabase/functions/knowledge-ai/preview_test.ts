@@ -16,6 +16,9 @@ for (const protocol of ["responses", "chat_completions"]) {
       globalThis.fetch = async (input, init) => {
         const req = new Request(input, init);
         const url = new URL(req.url);
+        if (url.pathname.endsWith("/rpc/ai_feature_authorization")) {
+          return Response.json(0);
+        }
         paths.push(url.pathname);
         if (url.pathname === "/rest/v1/costs") return Response.json([]);
         if (url.pathname === "/rest/v1/ledger") {

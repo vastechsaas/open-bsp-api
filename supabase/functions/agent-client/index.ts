@@ -19,12 +19,18 @@ import { ProtocolFactory } from "./protocols/index.ts";
 import { behaviorSchema, knowledgeContext } from "../knowledge-ai/context.ts";
 import { callTool, initMCP, type MCPServer } from "./tools/mcp.ts";
 import { Toolbox } from "./tools/index.ts";
+import { createShopifyProductTool } from "./tools/shopify.ts";
+import { createBusinessKnowledgeTool } from "./tools/business-knowledge.ts";
 import { z } from "zod";
 import Ajv2020 from "ajv";
 import type { AgentRowWithExtra, ResponseContext } from "./protocols/base.ts";
 import { getFileMetadata } from "../_shared/media.ts";
 import { type MessageRowV0, toV1 } from "../_shared/messages-v0.ts";
 import { processChatbotMessage } from "./chatbot.ts";
+import {
+  AIFeatureUnavailable,
+  requireAIAvailable,
+} from "../_shared/feature_controls.ts";
 import { agentBehavior, selectNativeAgent } from "./behavior.ts";
 import { initializeMcpServers } from "./tools/mcp_initialization.ts";
 
@@ -323,6 +329,16 @@ Deno.serve(async (req) => {
   }
 
   // WELCOME MESSAGE
+  // Deterministic chatbots above retain their existing independent permissions.
+  let featureRevision: number;
+  try {
+    featureRevision = await requireAIAvailable(client, organization_id);
+  } catch (error) {
+    if (error instanceof AIFeatureUnavailable) {
+      return new Response(null, { status: 202 });
+    }
+    throw error;
+  }
   // Note: The welcome message is affected by allowed contacts. This behavior
   // differs from WhatsApp, which sends the welcome message to all contacts.
 
@@ -348,8 +364,11 @@ Deno.serve(async (req) => {
     log.info("Welcome message", (outgoing.content as TextPart).text);
 
     await client
-      .from("messages")
-      .insert(outgoing)
+      .rpc("persist_authorized_ai_messages", {
+        p_organization_id: organization_id,
+        p_revision: featureRevision,
+        p_rows: [outgoing] as unknown as import("../_shared/db_types.ts").Json,
+      })
       .throwOnError();
 
     return new Response("ok", { headers: corsHeaders });
@@ -456,6 +475,7 @@ Deno.serve(async (req) => {
   }
 
   const context = {
+    featureRevision,
     organization,
     conversation,
     messages,
@@ -654,9 +674,13 @@ Deno.serve(async (req) => {
 
           switch (toolConfig.type) {
             case "function": {
-              const unlabeledTool = Toolbox.function.find(
-                (t) => t.name === toolConfig.name,
-              );
+              const unlabeledTool = toolConfig.name === "shopify_products"
+                ? createShopifyProductTool(context, client)
+                : toolConfig.name === "business_knowledge"
+                ? createBusinessKnowledgeTool(context, client)
+                : Toolbox.function.find(
+                  (t) => t.name === toolConfig.name,
+                );
 
               if (!unlabeledTool) {
                 throw new Error(`Tool ${toolConfig.name} not found.`);
@@ -716,10 +740,12 @@ Deno.serve(async (req) => {
           unavailableTools: [...unavailableMcp],
         }, client);
 
+        await requireAIAvailable(client, organization_id, featureRevision);
         const agentRequest = await handler.prepareRequest();
 
         const agentResponse = await handler.sendRequest(agentRequest);
 
+        await requireAIAvailable(client, organization_id, featureRevision);
         response = await handler.processResponse(agentResponse);
 
         if (!response.messages?.length) {
@@ -737,6 +763,7 @@ Deno.serve(async (req) => {
         ) || [];
 
         for (const row of toolUses) {
+          await requireAIAvailable(client, organization_id, featureRevision);
           // Only needed to please the TypeScript compiler
           if (
             row.direction !== "internal" ||
@@ -930,6 +957,7 @@ Deno.serve(async (req) => {
         }
       } catch (error) {
         shouldContinue = false;
+        if (error instanceof AIFeatureUnavailable) break;
 
         log.error("Error in agent client", error as Error);
 
@@ -970,14 +998,16 @@ Deno.serve(async (req) => {
         try {
           // Insert and select the inserted messages
           const { data: inserted_messages } = await client
-            .from("messages")
-            .insert(output_messages)
-            .select()
-            .order("timestamp")
+            .rpc("persist_authorized_ai_messages", {
+              p_organization_id: organization_id,
+              p_revision: featureRevision,
+              p_rows:
+                output_messages as unknown as import("../_shared/db_types.ts").Json,
+            })
             .throwOnError();
 
           // Append generated messages to the context
-          messages.push(...inserted_messages);
+          messages.push(...((inserted_messages ?? []) as MessageRow[]));
         } catch (storageError) {
           log.error("Failed to store agent response", storageError as Error);
           shouldContinue = false;

@@ -187,7 +187,10 @@ export async function handle(req: Request) {
       if (error) {
         // A prior upload can finish before confirmation/its response reaches the
         // browser. Never overwrite it: let confirm verify the stored size/hash.
-        if (result.duplicate && String(error.statusCode) === "409") {
+        if (
+          result.duplicate && "statusCode" in error &&
+          String(error.statusCode) === "409"
+        ) {
           return reply(result);
         }
         throw error;
