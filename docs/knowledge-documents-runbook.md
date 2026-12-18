@@ -103,3 +103,15 @@ script.
 The dedicated function pins its Supabase npm client/imports to avoid the legacy
 CDN type-resolution failure found during local runtime testing. Other deployed
 function dependency maps and PSDF routing remain unchanged.
+
+The document function has its own generated dependency lock. Its checks must not
+prune or upgrade the root functions lock. A repeated upload that is already in
+Storage returns its immutable intent without a new upload token; confirmation
+still verifies the original size and checksum before processing.
+
+For the no-send staging smoke test, pass only staging API credentials on stdin
+to `scripts/knowledge-documents-staging-smoke.ts` using the scoped import map.
+It requires the isolated PSDF ChatBot to Chat Center document flag to be
+enabled. It creates and removes a temporary validation user, leaves one labelled
+synthetic source and draft for review, and never publishes, activates an agent
+or sends a message. Never use its synthetic answers as real Shop Optica facts.
