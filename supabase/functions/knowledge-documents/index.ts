@@ -184,7 +184,14 @@ export async function handle(req: Request) {
       if (result.state !== "uploading") return reply(result);
       const { data: signed, error } = await service.storage.from(BUCKET)
         .createSignedUploadUrl(result.path, { upsert: false });
-      if (error) throw error;
+      if (error) {
+        // A prior upload can finish before confirmation/its response reaches the
+        // browser. Never overwrite it: let confirm verify the stored size/hash.
+        if (result.duplicate && String(error.statusCode) === "409") {
+          return reply(result);
+        }
+        throw error;
+      }
       return reply({ ...result, token: signed.token });
     }
     return reply(data);

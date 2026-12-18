@@ -1,5 +1,5 @@
 {
-  "lock": "../deno.lock",
+  "lock": "./deno.lock",
   "imports": {
     "npm:@modelcontextprotocol/sdk/": "npm:@modelcontextprotocol/sdk@1.27.1/",
     "@google/genai": "npm:@google/genai@1.39.0",
