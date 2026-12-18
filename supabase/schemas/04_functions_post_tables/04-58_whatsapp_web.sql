@@ -37,7 +37,7 @@ begin
         update public.whatsapp_web_accounts set link_connected=true where organization_id=a.organization_id and address=addr;
       end if;
     else
-      if r.phase not in ('starting','pairing','unknown') or r.expires_at<clock_timestamp() or not public.is_organization_active(r.organization_id) or not exists(select 1 from public.agents where organization_id=r.organization_id and user_id=r.user_id and not ai and extra->>'role'='owner' and coalesce(extra#>>'{invitation,status}','accepted')='accepted') then raise exception 'Pairing no longer authorized' using errcode='42501'; end if;
+      if r.phase not in ('starting','pairing','unknown') or r.expires_at<clock_timestamp() or not public.organization_feature_enabled(r.organization_id,'whatsapp_web') or not public.is_organization_active(r.organization_id) or not exists(select 1 from public.agents where organization_id=r.organization_id and user_id=r.user_id and not ai and extra->>'role'='owner' and coalesce(extra#>>'{invitation,status}','accepted')='accepted') then raise exception 'Pairing no longer authorized' using errcode='42501'; end if;
       if exists(select 1 from public.whatsapp_web_accounts where phone_number=p_phone_number and organization_id<>r.organization_id) then raise exception 'Number already owned' using errcode='42501'; end if;
       insert into public.organizations_addresses(organization_id,service,address,status,extra)
         values(r.organization_id,'whatsapp-web',addr,'connected',jsonb_build_object('phone_number',p_phone_number,'connection_method','linked_device','connection_issue',null))
@@ -157,6 +157,7 @@ begin
   if not found then raise exception 'Account not found'; end if;
   select * into d from public.whatsapp_web_dispatches where message_id=m.id for update;
   if found and (d.phase not in ('prepared','deferred') or d.next_attempt_at>clock_timestamp() or (d.phase='prepared' and d.lease_until>clock_timestamp())) then return null; end if;
+  if not public.organization_feature_enabled(m.organization_id,'whatsapp_web') then return null; end if;
   if not public.is_organization_active(m.organization_id) or a.logout_pending or not exists(select 1 from public.organizations_addresses where organization_id=a.organization_id and address=a.address and status='connected') then raise exception 'Account disconnected or organization inactive'; end if;
   if not exists(select 1 from public.agents where id=m.agent_id and organization_id=m.organization_id and not ai and coalesce(extra#>>'{invitation,status}','accepted')='accepted' and extra->>'role' in ('owner','admin','supervisor','member','agent'))
     and not public.is_authorized_whatsapp_web_bot_message(m.id) then raise exception 'Authorized human or bound runtime sender required'; end if;
@@ -176,7 +177,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('whatsapp-web-account:'||d.organization_id::text||':'||d.address,0));
   select * into a from public.whatsapp_web_accounts where organization_id=d.organization_id and address=d.address;
   if not found then return false; end if;
-  if a.control_revision<>d.account_revision or a.logout_pending or not public.is_organization_active(a.organization_id) or not exists(select 1 from public.organizations_addresses where organization_id=a.organization_id and address=a.address and status='connected') then return false; end if;
+  if not public.organization_feature_enabled(a.organization_id,'whatsapp_web') or a.control_revision<>d.account_revision or a.logout_pending or not public.is_organization_active(a.organization_id) or not exists(select 1 from public.organizations_addresses where organization_id=a.organization_id and address=a.address and status='connected') then return false; end if;
   if not exists(select 1 from public.messages m join public.agents g on g.id=m.agent_id and g.organization_id=m.organization_id where m.id=p_message_id and m.status->>'pending' is not null and not g.ai and coalesce(g.extra#>>'{invitation,status}','accepted')='accepted' and g.extra->>'role' in ('owner','admin','supervisor','member','agent') and not exists(select 1 from public.contacts_addresses c where c.organization_id=m.organization_id and c.address=m.contact_address and c.status='blocked'))
     and not public.is_authorized_whatsapp_web_bot_message(p_message_id) then return false; end if;
   update public.whatsapp_web_dispatches set phase='submitting',lease_until=clock_timestamp()+interval '2 minutes'

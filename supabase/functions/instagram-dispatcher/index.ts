@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as log from "../_shared/logger.ts";
 import { flagNeedsReauth } from "../_shared/instagram.ts";
+import { featureSendAllowed } from "../_shared/feature_controls.ts";
 import {
   createUnsecureClient,
   type IgAttachmentType,
@@ -267,6 +268,9 @@ Deno.serve(async (req) => {
       });
 
       const responses: IgEndpointMessageResponse[] = [];
+      if (!await featureSendAllowed(client, message.id)) {
+        return new Response(null, { status: 202 });
+      }
       for (const payload of payloads) {
         responses.push(
           await postPayloadToInstagramEndpoint({

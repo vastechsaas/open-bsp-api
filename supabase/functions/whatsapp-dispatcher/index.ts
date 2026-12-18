@@ -19,6 +19,7 @@ import {
   WhatsAppError,
 } from "../_shared/whatsapp.ts";
 import { audioFileToEndpointAudio } from "./payload.ts";
+import { featureSendAllowed } from "../_shared/feature_controls.ts";
 
 const DEFAULT_ACCESS_TOKEN = Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") ||
   "";
@@ -388,6 +389,9 @@ Deno.serve(async (req) => {
         recipient,
       });
 
+      if (!await featureSendAllowed(client, message.id)) {
+        return new Response(null, { status: 202 });
+      }
       const response = await postPayloadToWhatsAppEndpoint({
         payload,
         phoneNumberId: message.organization_address,

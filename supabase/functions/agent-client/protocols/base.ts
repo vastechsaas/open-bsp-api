@@ -20,6 +20,7 @@ export interface RequestContext {
   agent: AgentRowWithExtra;
   unavailableTools?: string[];
   previewUsage?: (input: number, output: number) => void;
+  featureRevision?: number;
 }
 
 export interface ResponseContext {

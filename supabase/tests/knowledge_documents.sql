@@ -1,5 +1,6 @@
 
 begin;
+update public.integration_catalogue set default_enabled=true where id='ai';
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public,auth;
 select no_plan();

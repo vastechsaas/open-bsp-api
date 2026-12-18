@@ -37,7 +37,9 @@ const context = (): RequestContext =>
     },
     messages: [],
   }) as unknown as RequestContext;
-const unusedClient = {} as SupabaseClient;
+const unusedClient = {
+  rpc: () => Promise.resolve({ data: 0, error: null }),
+} as unknown as SupabaseClient;
 
 Deno.test("MCP SSE fallback is limited to missing routes, never authentication failures", () => {
   for (const code of [400, 401, 403, 429, 500]) {
@@ -227,6 +229,7 @@ Deno.test("Responses uses stateless provider requests and records usage without 
     },
   };
   const client = {
+    rpc: () => Promise.resolve({ data: 0, error: null }),
     schema: () => ({
       from: (table: string) =>
         table === "costs" ? query : {

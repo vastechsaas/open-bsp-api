@@ -655,6 +655,39 @@ export type Database = {
           },
         ]
       }
+      ai_message_authorizations: {
+        Row: {
+          control_revision: number
+          message_id: string
+          organization_id: string
+        }
+        Insert: {
+          control_revision: number
+          message_id: string
+          organization_id: string
+        }
+        Update: {
+          control_revision?: number
+          message_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_message_authorizations_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_message_authorizations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -4841,6 +4874,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      ai_document_original_available: {
+        Args: { p_bucket: string; p_name: string }
+        Returns: boolean
+      }
+      ai_feature_authorization: {
+        Args: { p_organization_id: string }
+        Returns: number
+      }
       apply_campaign_receipt: {
         Args: { p_receipt_id: number }
         Returns: boolean
@@ -4914,6 +4955,10 @@ export type Database = {
       }
       authorize_campaign_log_export: {
         Args: { p_campaign: string; p_org: string; p_owner: string }
+        Returns: boolean
+      }
+      authorize_feature_message_send: {
+        Args: { p_message_id: string }
         Returns: boolean
       }
       authorize_previous_chat_context: {
@@ -6945,6 +6990,10 @@ export type Database = {
         Args: { p_id: string; p_name: string }
         Returns: boolean
       }
+      organization_feature_enabled: {
+        Args: { p_feature: string; p_organization_id: string }
+        Returns: boolean
+      }
       pause_campaign: {
         Args: {
           p_campaign_id: string
@@ -6953,6 +7002,33 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
+      }
+      persist_authorized_ai_messages: {
+        Args: { p_organization_id: string; p_revision: number; p_rows: Json }
+        Returns: {
+          agent_id: string | null
+          contact_address: string | null
+          content: Json
+          conversation_id: string
+          created_at: string
+          direction: Database["public"]["Enums"]["direction"]
+          external_id: string | null
+          group_address: string | null
+          id: string
+          organization_address: string
+          organization_id: string
+          service: Database["public"]["Enums"]["service"]
+          status: Json
+          thread_id: string | null
+          timestamp: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       persist_whatsapp_attachment_messages: {
         Args: { p_messages: Json }

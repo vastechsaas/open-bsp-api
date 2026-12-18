@@ -15,7 +15,7 @@ values (
   '16000000-0000-4000-8000-000000000001',
   'Interactive Bot',
   true,
-  '{"mode":"active"}'
+  '{"mode":"active","kind":"chatbot_runtime"}'
 );
 
 insert into public.organizations_addresses (

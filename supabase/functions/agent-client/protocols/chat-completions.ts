@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { requireAIAvailable } from "../../_shared/feature_controls.ts";
 import type {
   ChatCompletion,
   ChatCompletionAssistantMessageParam,
@@ -27,6 +28,7 @@ import type { AgentTool } from "../index.ts";
 import * as log from "../../_shared/logger.ts";
 import { getFileMetadata } from "../../_shared/media.ts";
 import { serializePartAsXML } from "./serializer.ts";
+import { requiresBusinessKnowledgeLookup } from "../tools/business-knowledge.ts";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { inspect } from "node:util";
@@ -80,6 +82,7 @@ const RESPOND_TOOL: ChatCompletionTool = {
 };
 
 export interface ChatCompletionsRequest {
+  knowledgeLookupRequired?: boolean;
   messages: ChatCompletionMessageParam[];
   tools: ChatCompletionTool[];
 }
@@ -430,6 +433,9 @@ export class ChatCompletionsHandler
     return Promise.resolve({
       messages: chatCompletionMessages,
       tools: chatCompletionTools,
+      ...(this.tools.some((t) => t.name === "business_knowledge") && {
+        knowledgeLookupRequired: requiresBusinessKnowledgeLookup(this.context),
+      }),
     });
   }
 
@@ -461,6 +467,11 @@ export class ChatCompletionsHandler
     const { agent, organization } = this.context;
 
     let provider = agent.extra.api_url;
+    this.context.featureRevision = await requireAIAvailable(
+      this.client,
+      organization.id,
+      this.context.featureRevision,
+    );
     let baseURL = agent.extra.api_url;
     let apiKey = agent.extra.api_key;
     let model = agent.extra.model;
@@ -550,7 +561,9 @@ export class ChatCompletionsHandler
           messages: request.messages,
           // TOOLS
           tools: request.tools.length ? request.tools : undefined,
-          tool_choice: multiMessageResponse(this.context)
+          tool_choice: request.knowledgeLookupRequired
+            ? { type: "function", function: { name: "business_knowledge" } }
+            : multiMessageResponse(this.context)
             ? "required"
             : undefined,
           parallel_tool_calls: request.tools.length ? true : undefined,

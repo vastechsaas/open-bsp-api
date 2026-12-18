@@ -28,3 +28,8 @@ grant all on public.integration_catalogue, public.organization_integration_setti
 insert into public.integration_catalogue(id, name, default_enabled)
 values ('whatsapp', 'WhatsApp', true), ('instagram', 'Instagram', true), ('tiktok', 'TikTok', false), ('whatsapp_web', 'WhatsApp Web', false)
 on conflict do nothing;
+
+-- Existing organizations receive an explicit enabled override in the rollout
+-- data backfill. New organizations inherit the disabled AI default.
+insert into public.integration_catalogue(id,name,default_enabled)
+values ('ai','AI module',false) on conflict do nothing;

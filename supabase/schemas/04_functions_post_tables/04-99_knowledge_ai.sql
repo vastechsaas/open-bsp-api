@@ -41,7 +41,7 @@ for select to authenticated using (organization_id in (select public.get_authori
 create function public.require_knowledge_admin(p_organization_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is null or not exists (
+  if not public.is_integration_available(p_organization_id,'ai') or auth.uid() is null or not exists (
     select 1 from public.get_authorized_orgs('admin') as scope(id) where scope.id=p_organization_id
   ) then
     raise insufficient_privilege using message='Knowledge admin access required';
@@ -153,7 +153,7 @@ declare
   terms text[];
 begin
   if auth.role()='service_role' then
-    if p_drafts or not public.is_organization_active(p_organization_id) then
+    if not public.organization_feature_enabled(p_organization_id,'ai') or p_drafts or not public.is_organization_active(p_organization_id) then
       raise insufficient_privilege;
     end if;
   else

@@ -18,7 +18,7 @@ values
     '15000000-0000-4000-8000-000000000001',
     'Execution Bot A',
     true,
-    '{"mode":"active"}'
+    '{"mode":"active","kind":"chatbot_runtime"}'
   ),
   (
     '35000000-0000-4000-8000-000000000002',
@@ -32,7 +32,7 @@ values
     '15000000-0000-4000-8000-000000000002',
     'Execution Bot B',
     true,
-    '{"mode":"active"}'
+    '{"mode":"active","kind":"chatbot_runtime"}'
   );
 
 insert into public.organizations_addresses (

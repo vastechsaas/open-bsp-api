@@ -247,7 +247,7 @@ begin
     and x.error_code='processing_exhausted' and target.state='extracting';
    select x.* into j from public.knowledge_document_jobs x join public.knowledge_document_versions y on y.id=x.version_id
      join public.knowledge_documents z on z.id=y.document_id join public.knowledge_document_settings s on s.organization_id=x.organization_id and s.enabled
-   where not z.disabled and public.is_organization_active(x.organization_id) and x.attempts<3 and (x.status='queued' and x.next_at<=clock_timestamp()
+   where public.organization_feature_enabled(x.organization_id,'ai') and not z.disabled and public.is_organization_active(x.organization_id) and x.attempts<3 and (x.status='queued' and x.next_at<=clock_timestamp()
      or x.status='processing' and x.phase='pending' and x.lease_until<clock_timestamp())
    order by x.next_at,x.id for update of x skip locked limit 1;
    if not found then return null; end if;
@@ -260,7 +260,7 @@ begin
  end if;
  select * into v from public.knowledge_document_versions where id=j.version_id;
  select * into d from public.knowledge_documents where id=v.document_id for update;
- if d.disabled or not public.is_organization_active(j.organization_id) or not exists(select 1 from public.knowledge_document_settings where organization_id=j.organization_id and enabled) then
+ if not public.organization_feature_enabled(j.organization_id,'ai') or d.disabled or not public.is_organization_active(j.organization_id) or not exists(select 1 from public.knowledge_document_settings where organization_id=j.organization_id and enabled) then
    update public.knowledge_document_jobs set status='cancelled',lease=null,lease_until=null where id=j.id;
    update public.knowledge_document_versions set state='failed',error_code='processing_cancelled' where id=v.id and state in ('queued','extracting');
    return null;

@@ -35,6 +35,9 @@ for (
     ).join("");
     globalThis.fetch = async (input, init) => {
       const req = new Request(input, init), url = new URL(req.url);
+      if (url.pathname.endsWith("/rpc/ai_feature_authorization")) {
+        return Response.json(0);
+      }
       if (url.pathname.endsWith("/rpc/knowledge_document_worker")) {
         const body = await req.json();
         actions.push(body.p_action);

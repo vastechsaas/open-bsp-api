@@ -1,4 +1,5 @@
 begin;
+update public.integration_catalogue set default_enabled=true where id='ai';
 
 create extension if not exists pgtap with schema extensions;
 

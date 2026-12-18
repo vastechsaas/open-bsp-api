@@ -6,6 +6,7 @@ import type {
 } from "../agent-client/protocols/base.ts";
 import { ChatCompletionsHandler } from "../agent-client/protocols/chat-completions.ts";
 import { ResponsesHandler } from "../agent-client/protocols/responses.ts";
+import { requireAIAvailable } from "../_shared/feature_controls.ts";
 
 // Only call the metered provider adapter. No dispatcher, tool initialization,
 // processResponse (which can resolve media), message persistence or contact lookup.
@@ -25,6 +26,7 @@ export async function generatePreview(
   ) throw Error("Unsupported provider");
   let usage: { input: number; output: number } | undefined;
   const context: RequestContext = {
+    featureRevision: await requireAIAvailable(client, row.organization_id),
     agent: {
       ai: true,
       name: "Preview",
@@ -74,6 +76,11 @@ export async function generatePreview(
       });
     answer = result.message.content;
   }
+  await requireAIAvailable(
+    client,
+    row.organization_id,
+    context.featureRevision,
+  );
   if (!answer?.trim()) throw Error("No text response");
   return { answer: answer.slice(0, 4000), usage };
 }
