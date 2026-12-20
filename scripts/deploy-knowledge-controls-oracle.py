@@ -79,6 +79,10 @@ def functions():
  if result.returncode:raise RuntimeError("Edge recreation failed; inspect protected log")
  print("Scoped functions installed; existing router/auth/storage behavior retained")
 def verify():
+ with (ROOT/"live.dump").open("rb") as source:
+  archive=subprocess.run(["docker","exec","-i","supabase-db","pg_restore","--list"],stdin=source,capture_output=True,check=True)
+ assert len(archive.stdout)>1000
+ (ROOT/"dump-archive-list.log").write_bytes(archive.stdout)
  before=json.loads((ROOT/"state-before.json").read_text());after=state()
  for key in ["organizations","agents","bindings","sessions"]:
   if before[key]!=after[key]:raise RuntimeError("Unexpected configuration change: "+key)

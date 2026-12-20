@@ -70,3 +70,36 @@ gates. Never reset deliveries, replay queued failed output, log out paired
 sessions or silently enable disabled organizations. Stop document
 selection/processing before any incompatible backend rollback and retain all
 originals and event evidence.
+
+## Completed Main and Oracle delivery
+
+- Backend Main application/release commit: `6203e31`. UI Main commit: `aeb3c45`.
+  Both separate feature branches are pushed. Main was fast-forwarded
+  selectively, not merged wholesale from staging. Follow-up evidence commits do
+  not change deployed application code.
+- Both Vercel checks succeeded for the UI commit. Public Social Connect serves
+  `knowledge-BNvRfAe_.js`, containing document and preview endpoints, and its
+  client still targets `socialbase.socialconnect.vastech.biz`.
+- Oracle frontend release:
+  `/home/ubuntu/socialconnect-frontend/releases/knowledge-controls-aeb3c45`.
+  Existing production build configuration was copied without exposing keys.
+  Image:
+  `sha256:63550e4f0b27014d370922663b9e6d2dfe353dbfa57eedd85a719fabc6102067`.
+  Container health is healthy; health, login and Knowledge deep links
+  return 200. The previous image/release is retained unchanged for rollback.
+- Live rollback-only smoke passed for new disabled defaults, AI disable/stale
+  output, private runtime RPCs and ordinary-media access. No messages created.
+  The dump archive passes `pg_restore --list`; encrypted backup round trip
+  passed.
+- Final state comparison preserved all existing organization settings and
+  availability overrides, agents, chatbot bindings and QR sessions. No knowledge
+  bindings were activated. Document uploads remain explicitly opt-in, not
+  automatically enabled for existing organizations.
+- Core Supabase services and both bridges remain healthy; no Node/PSDF/campaign
+  or voice-service restart. All three disposable database fixtures were stopped
+  and the temporary SQL-tool tunnel closed. Their protected test evidence
+  remains.
+- No live customer sends, provider charges, pairing, production FAQ import or
+  real-user browser acceptance was performed in this release. Owner review can
+  begin in Knowledge & AI; Super Admin controls are under each organization's
+  Features and integrations screen.

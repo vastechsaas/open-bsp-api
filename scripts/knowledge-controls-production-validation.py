@@ -69,7 +69,7 @@ def validate():
  else:raise RuntimeError("Clone not ready")
  marker=ROOT/("baseline-clone-schema-ready" if BASELINE else "clone-schema-ready")
  current_id=subprocess.check_output(["docker","inspect","--format","{{.Id}}",CLONE],text=True).strip()
- if not marker.exists() or marker.read_text()!=current_id:
+ if not marker.exists() or marker.read_text()!=current_id or sql(CLONE,"select to_regclass('public.organizations') is not null;")!="t":
   psql_file(CLONE,ROOT/"roles.clone.sql",False)
   run(["docker","exec",CLONE,"psql","-U","supabase_admin","-d","postgres","-c","alter role postgres superuser;"],stdout=subprocess.DEVNULL)
   sql(CLONE,"do $$ declare r record; begin for r in select evtname from pg_event_trigger e loop begin execute format('drop event trigger %I',r.evtname); exception when dependent_objects_still_exist then null; end; end loop; end $$;")
