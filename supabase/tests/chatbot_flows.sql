@@ -19,6 +19,18 @@ values
     '{}'
   );
 
+-- Keep this suite focused on flow authorization; feature-off behavior has its
+-- own suite. Existing production organizations retain AI availability.
+insert into public.organization_integration_settings (organization_id)
+values
+  ('14000000-0000-4000-8000-000000000001'),
+  ('14000000-0000-4000-8000-000000000002');
+insert into public.organization_integration_availability
+  (organization_id, integration_id, enabled)
+values
+  ('14000000-0000-4000-8000-000000000001', 'ai', true),
+  ('14000000-0000-4000-8000-000000000002', 'ai', true);
+
 insert into auth.users (
   instance_id,
   id,

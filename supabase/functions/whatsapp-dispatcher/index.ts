@@ -18,7 +18,7 @@ import {
   WHATSAPP_API_VERSION,
   WhatsAppError,
 } from "../_shared/whatsapp.ts";
-import { audioFileToEndpointAudio } from "./payload.ts";
+import { audioFileToEndpointAudio, mediaUploadForm } from "./payload.ts";
 import { featureSendAllowed } from "../_shared/feature_controls.ts";
 
 const DEFAULT_ACCESS_TOKEN = Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") ||
@@ -98,7 +98,7 @@ async function uploadMediaItem({
     return message;
   }
 
-  let file = await downloadFromStorage(client, message.content.file.uri);
+  const file = await downloadFromStorage(client, message.content.file.uri);
 
   // Validate file size against WhatsApp limits before uploading
   const kind = message.content.kind;
@@ -117,18 +117,7 @@ async function uploadMediaItem({
     );
   }
 
-  let mime_type = message.content.file.mime_type;
-
-  // make WA accept text/csv
-  if (mime_type.startsWith("text/")) {
-    mime_type = "text/plain";
-    file = new Blob([file], { type: "text/plain" });
-  }
-
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("type", mime_type);
-  formData.append("messaging_product", "whatsapp");
+  const formData = mediaUploadForm(message.content, file);
 
   const phone_number_id = message.organization_address;
 

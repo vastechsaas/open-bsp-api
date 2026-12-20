@@ -670,6 +670,40 @@ export type Database = {
           },
         ]
       }
+      ai_message_authorizations: {
+        Row: {
+          control_revision: number
+          message_id: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          control_revision: number
+          message_id: string
+          organization_id: string
+        }
+        Update: {
+          control_revision?: number
+          message_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_message_authorizations_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_message_authorizations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -2435,6 +2469,383 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      knowledge_document_answers: {
+        Row: {
+          entry_id: string
+          imported_at: string
+          organization_id: string
+          sections: number[]
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          entry_id: string
+          imported_at?: string
+          organization_id: string
+          sections: number[]
+          version_id: string
+        }
+        Update: {
+          entry_id?: string
+          imported_at?: string
+          organization_id?: string
+          sections?: number[]
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_document_answers_organization_id_entry_id_fkey"
+            columns: ["organization_id", "entry_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_entries"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "knowledge_document_answers_organization_id_version_id_fkey"
+            columns: ["organization_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_document_versions"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      knowledge_document_events: {
+        Row: {
+          action: string
+          actor: string
+          document_id: string
+          id: string
+          organization_id: string
+          recorded_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor: string
+          document_id: string
+          id?: string
+          organization_id: string
+          recorded_at?: string
+        }
+        Update: {
+          action?: string
+          actor?: string
+          document_id?: string
+          id?: string
+          organization_id?: string
+          recorded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_document_events_organization_id_document_id_fkey"
+            columns: ["organization_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_documents"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      knowledge_document_jobs: {
+        Row: {
+          actor: string
+          agent_id: string | null
+          attempts: number
+          calls: number
+          cursor: number
+          error_code: string | null
+          id: string
+          kind: string
+          lease: string | null
+          lease_until: string | null
+          next_at: string
+          organization_id: string
+          phase: string
+          status: string
+          updated_at: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          agent_id?: string | null
+          attempts?: number
+          calls?: number
+          cursor?: number
+          error_code?: string | null
+          id?: string
+          kind: string
+          lease?: string | null
+          lease_until?: string | null
+          next_at?: string
+          organization_id: string
+          phase?: string
+          status?: string
+          updated_at?: string
+          version_id: string
+        }
+        Update: {
+          actor?: string
+          agent_id?: string | null
+          attempts?: number
+          calls?: number
+          cursor?: number
+          error_code?: string | null
+          id?: string
+          kind?: string
+          lease?: string | null
+          lease_until?: string | null
+          next_at?: string
+          organization_id?: string
+          phase?: string
+          status?: string
+          updated_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_document_jobs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_document_jobs_organization_id_version_id_fkey"
+            columns: ["organization_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_document_versions"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      knowledge_document_settings: {
+        Row: {
+          enabled: boolean
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          organization_id: string
+        }
+        Update: {
+          enabled?: boolean
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_document_settings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_document_versions: {
+        Row: {
+          bytes: number
+          created_at: string
+          created_by: string
+          document_id: string
+          error_code: string | null
+          extension: string
+          id: string
+          number: number
+          organization_id: string
+          path: string
+          sections: NonNullable<Json>
+          sha256: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes: number
+          created_at?: string
+          created_by: string
+          document_id: string
+          error_code?: string | null
+          extension: string
+          id?: string
+          number: number
+          organization_id: string
+          path: string
+          sections?: NonNullable<Json>
+          sha256: string
+          state?: string
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          created_by?: string
+          document_id?: string
+          error_code?: string | null
+          extension?: string
+          id?: string
+          number?: number
+          organization_id?: string
+          path?: string
+          sections?: NonNullable<Json>
+          sha256?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_document_versions_organization_id_document_id_fkey"
+            columns: ["organization_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_documents"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      knowledge_documents: {
+        Row: {
+          branch: string
+          category: string
+          disabled: boolean
+          id: string
+          note: string
+          organization_id: string
+          revision: number
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch?: string
+          category?: string
+          disabled?: boolean
+          id?: string
+          note?: string
+          organization_id: string
+          revision?: number
+          title: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          branch?: string
+          category?: string
+          disabled?: boolean
+          id?: string
+          note?: string
+          organization_id?: string
+          revision?: number
+          title?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_documents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_entries: {
+        Row: {
+          disabled: boolean
+          id: string
+          organization_id: string
+          published_version: number | null
+          source_key: string | null
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          disabled?: boolean
+          id?: string
+          organization_id: string
+          published_version?: number | null
+          source_key?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          disabled?: boolean
+          id?: string
+          organization_id?: string
+          published_version?: number | null
+          source_key?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_entries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_entry_revisions: {
+        Row: {
+          action: string
+          actor: string
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          created_at: string
+          entry_id: string
+          organization_id: string
+          question: string
+          restored_from: number | null
+          source: string
+          tags: string[]
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor: string
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          created_at?: string
+          entry_id: string
+          organization_id: string
+          question: string
+          restored_from?: number | null
+          source: string
+          tags: string[]
+          version: number
+        }
+        Update: {
+          action?: string
+          actor?: string
+          aliases?: string[]
+          answer?: string
+          branch?: string
+          category?: string
+          created_at?: string
+          entry_id?: string
+          organization_id?: string
+          question?: string
+          restored_from?: number | null
+          source?: string
+          tags?: string[]
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_entry_revisions_organization_id_entry_id_fkey"
+            columns: ["organization_id", "entry_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_entries"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
       }
       logs: {
         Row: {
@@ -4411,6 +4822,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      ai_document_original_available: {
+        Args: { p_bucket: string; p_name: string }
+        Returns: boolean
+      }
+      ai_feature_authorization: {
+        Args: { p_organization_id: string }
+        Returns: number
+      }
       apply_campaign_receipt: {
         Args: { p_receipt_id: number }
         Returns: boolean
@@ -4484,6 +4903,10 @@ export type Database = {
       }
       authorize_campaign_log_export: {
         Args: { p_campaign: string; p_org: string; p_owner: string }
+        Returns: boolean
+      }
+      authorize_feature_message_send: {
+        Args: { p_message_id: string }
         Returns: boolean
       }
       authorize_previous_chat_context: {
@@ -4613,6 +5036,18 @@ export type Database = {
       carousel_campaign_ready: {
         Args: { p_mapping: Json; p_media: Json; p_template: Json }
         Returns: boolean
+      }
+      change_knowledge_entry: {
+        Args: {
+          p_action: string
+          p_content?: Json
+          p_id?: string
+          p_organization_id: string
+          p_restore?: number
+          p_source_key?: string
+          p_version: number
+        }
+        Returns: string
       }
       claim_campaign_deliveries: {
         Args: { p_limit?: number }
@@ -5654,6 +6089,19 @@ export type Database = {
         Args: { p_export_id: string }
         Returns: string
       }
+      knowledge_document_orphans: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      knowledge_document_worker: {
+        Args: {
+          p_action: string
+          p_data?: Json
+          p_job?: string
+          p_lease?: string
+        }
+        Returns: Json
+      }
       list_campaign_activity_page: {
         Args: {
           p_campaign_id: string
@@ -5760,6 +6208,100 @@ export type Database = {
           status: string
           total_count: number
           updated_at: string
+        }[]
+      }
+      list_knowledge_document_answers_page: {
+        Args: {
+          p_branch?: string
+          p_category?: string
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_state?: string
+          p_version: string
+        }
+        Returns: {
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          conflicts: number
+          id: string
+          published_version: number
+          question: string
+          source: string
+          state: string
+          tags: string[]
+          total_count: number
+          updated_at: string
+          version: number
+        }[]
+      }
+      list_knowledge_document_versions_page: {
+        Args: {
+          p_document: string
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: {
+          created_at: string
+          error_code: string
+          id: string
+          number: number
+          state: string
+          total_count: number
+        }[]
+      }
+      list_knowledge_documents_page: {
+        Args: {
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_state?: string
+        }
+        Returns: {
+          answer_count: number
+          branch: string
+          category: string
+          disabled: boolean
+          error_code: string
+          id: string
+          number: number
+          revision: number
+          state: string
+          title: string
+          total_count: number
+          updated_at: string
+          version_id: string
+        }[]
+      }
+      list_knowledge_page: {
+        Args: {
+          p_branch?: string
+          p_category?: string
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_state?: string
+        }
+        Returns: {
+          aliases: string[]
+          answer: string
+          branch: string
+          category: string
+          id: string
+          published_version: number
+          question: string
+          source: string
+          state: string
+          tags: string[]
+          total_count: number
+          updated_at: string
+          version: number
         }[]
       }
       list_members_page: {
@@ -6268,6 +6810,17 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: undefined
       }
+      manage_knowledge_document: {
+        Args: {
+          p_action: string
+          p_document?: string
+          p_organization_id: string
+          p_payload?: Json
+          p_revision?: number
+          p_version?: string
+        }
+        Returns: Json
+      }
       mark_all_user_notifications_read: {
         Args: { p_organization_id: string }
         Returns: number
@@ -6293,6 +6846,23 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      match_knowledge: {
+        Args: {
+          p_drafts?: boolean
+          p_organization_id: string
+          p_question: string
+        }
+        Returns: {
+          answer: string
+          branch: string
+          entry_id: string
+          exact_match: boolean
+          question: string
+          score: number
+          source: string
+          version: number
+        }[]
       }
       media_storage_object_size_bytes: {
         Args: { p_metadata: Json }
@@ -6362,6 +6932,37 @@ export type Database = {
       org_update_by_admin_rules: {
         Args: { p_id: string; p_name: string }
         Returns: boolean
+      }
+      organization_feature_enabled: {
+        Args: { p_feature: string; p_organization_id: string }
+        Returns: boolean
+      }
+      persist_authorized_ai_messages: {
+        Args: { p_organization_id: string; p_revision: number; p_rows: Json }
+        Returns: {
+          agent_id: string | null
+          contact_address: string | null
+          content: NonNullable<Json>
+          conversation_id: string
+          created_at: string
+          direction: Database["public"]["Enums"]["direction"]
+          external_id: string | null
+          group_address: string | null
+          id: string
+          organization_address: string
+          organization_id: string
+          service: Database["public"]["Enums"]["service"]
+          status: NonNullable<Json>
+          thread_id: string | null
+          timestamp: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       platform_onboarding_command: {
         Args: { p_actor: string; p_command: string; p_payload: Json }
@@ -6659,6 +7260,10 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
+      }
+      require_knowledge_admin: {
+        Args: { p_organization_id: string }
+        Returns: undefined
       }
       require_platform_admin: {
         Args: Record<PropertyKey, never>
