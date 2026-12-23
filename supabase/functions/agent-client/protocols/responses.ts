@@ -99,6 +99,9 @@ export interface ResponsesRequest {
 
 export interface ResponsesResponseWrapper {
   output: ResponseOutputItem[];
+  // Preview-only metadata: the Test screen must not display truncated output.
+  // Live processResponse continues to receive the exact existing output shape.
+  status?: ResponsesResponse["status"];
 }
 
 export class ResponsesHandler
@@ -526,7 +529,10 @@ export class ResponsesHandler
         .throwOnError();
     }
 
-    return { output: response.output };
+    return {
+      output: response.output,
+      ...(this.context.previewUsage && { status: response.status }),
+    };
   }
 
   private async processRespondCall(

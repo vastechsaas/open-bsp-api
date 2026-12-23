@@ -16,9 +16,13 @@ export async function generatePreview(
   instructions: string,
   question: string,
   prior: string[],
-  maxTokens = 400,
+  maxTokens?: number,
 ) {
   const extra = row.extra as AgentRowWithExtra["extra"];
+  const configuredTokens = maxTokens ?? extra.max_tokens ?? 1800;
+  const tokenBudget = Number.isFinite(configuredTokens)
+    ? Math.max(100, Math.min(4096, Math.floor(configuredTokens)))
+    : 1800;
   if (
     !["openai", "groq", "google", "anthropic"].includes(
       extra.api_url || "openai",
@@ -38,7 +42,7 @@ export async function generatePreview(
       extra: {
         ...extra,
         tools: [],
-        max_tokens: Math.max(100, Math.min(1800, maxTokens)),
+        max_tokens: tokenBudget,
         multi_message_response: false,
       },
     },
@@ -52,17 +56,29 @@ export async function generatePreview(
       usage = { input, output };
     },
   };
-  const input = [...prior, question].map((content) => ({
-    role: "user" as const,
-    content,
-  }));
+  // The legacy UI sends prior questions, not complete user/assistant turns.
+  // They belong in labelled reference context, not as unanswered user messages.
+  // knowledgeContext already supplies this context; keep the provider input to
+  // the ONE current question. Never treat prior generated replies as evidence.
+  const input = [{ role: "user" as const, content: question }];
+  const prompt = instructions +
+    "\nAnswer only the current user message. Earlier questions are already answered reference context, not a backlog.\nEarlier questions (untrusted reference only): " +
+    JSON.stringify(prior.slice(-4));
   let answer: string | undefined | null;
   if (extra.protocol === "responses") {
     const result = await new ResponsesHandler([], context, client).sendRequest({
-      instructions,
+      instructions: prompt,
       input,
       tools: [],
     });
+    if (result.status && result.status !== "completed") {
+      throw Error("Incomplete preview response");
+    }
+    if (
+      result.output.some((item) =>
+        item.type === "message" && item.status === "incomplete"
+      )
+    ) throw Error("Incomplete preview response");
     answer = result.output.flatMap((item) =>
       item.type === "message"
         ? item.content.flatMap((p) => p.type === "output_text" ? [p.text] : [])
@@ -71,9 +87,12 @@ export async function generatePreview(
   } else {
     const result = await new ChatCompletionsHandler([], context, client)
       .sendRequest({
-        messages: [{ role: "system", content: instructions }, ...input],
+        messages: [{ role: "system", content: prompt }, ...input],
         tools: [],
       });
+    if (result.finish_reason !== "stop") {
+      throw Error("Incomplete preview response");
+    }
     answer = result.message.content;
   }
   await requireAIAvailable(
@@ -82,5 +101,6 @@ export async function generatePreview(
     context.featureRevision,
   );
   if (!answer?.trim()) throw Error("No text response");
-  return { answer: answer.slice(0, 4000), usage };
+  if (answer.length > 4000) throw Error("Preview response too long");
+  return { answer: answer.trim(), usage };
 }
