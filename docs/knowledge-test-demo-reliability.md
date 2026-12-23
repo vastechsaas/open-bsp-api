@@ -102,3 +102,18 @@ Business claims were compared with the saved draft FAQs, not certified as
 approved Shop Optica policies. Stock, appointment requirements, branch
 exceptions, prices and preparation times remain unconfirmed where the source is
 unconfirmed.
+
+Final affected UI checks also passed in a clean Test-only session:
+
+- Greeting: "Hello! I can help with shop hours, doctor schedules, glasses,
+  lenses, preparation, pricing, branches, and contact details." (604 ms).
+- Islamabad context: direct Beverly Center / Shop #12 / F-6/1 / Blue Area /
+  Islamabad 44000 address, with no invented open-now status (801 ms).
+- "What about its opening hours?": "Our website lists general shop hours of 11
+  AM – 7 PM every day. These are the published general hours and not a confirmed
+  schedule for the Islamabad branch. No verified branch-specific timing or
+  Friday prayer-break times have been confirmed." (799 ms).
+
+The 11 total manual UI requests (eight retests plus these three affected wording
+checks) all returned on their first attempt. No customer messages, publishing,
+agent activation, WhatsApp dispatch or PSDF deployment occurred.
