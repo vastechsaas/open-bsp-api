@@ -149,7 +149,25 @@ entrypoint bundle SHA-256:
 `976fca47a4896f7296f0b991d1e2da5bffd6a6bd76100d14fd9b58293acf582b`. Shared live
 adapter and container uptime were unchanged; no services restarted.
 
-End-to-end paid Test-screen verification is pending the owner's sign-in: both
-available browser sessions were at login, with Chrome on production and Edge on
-staging. No credentials were extracted from browser storage, no sessions minted,
-and no paid provider calls or WhatsApp messages were sent during configuration.
+Configuration initially stopped at the production login screen. After the owner
+signed in, five paid requests were verified through the actual production Test
+screen: Shop Optica Demo (Test only), Include drafts, Generate with AI. No
+credentials were extracted from browser storage and no sessions were minted.
+
+| Question                                       | Observed response                                                                                                           | UI latency | Total tokens |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------: | -----------: |
+| What are your shop timings?                    | Direct 11 AM–7 PM daily general hours; unconfirmed branch exceptions explicitly qualified.                                  |   2,942 ms |          851 |
+| Where is your Islamabad branch?                | Shop #12, Beverly Center, F-6/1, Blue Area, Islamabad 44000.                                                                |   1,263 ms |        1,054 |
+| What about its opening hours?                  | Resolved Islamabad from the prior question, gave general hours, and explicitly said its individual schedule is unconfirmed. |   2,202 ms |          870 |
+| Aap ki Lahore mein kaun si branches hain?      | Roman Urdu response listing the five saved Lahore retail addresses; hospital listing qualified as unconfirmed retail.       |   1,156 ms |        1,259 |
+| کیا ڈاکٹر کو دکھانے کے لیے اپائنٹمنٹ ضروری ہے؟ | Urdu reply explains the requirement is unconfirmed and asks which branch/day; no invented appointment policy.               |     801 ms |          923 |
+
+All five returned on the first attempt: 801–2,942 ms, 4,957 total reported
+tokens. These confirm working paid generation, not a verified account balance or
+a latency guarantee. Answers matched the saved draft facts; those business facts
+still require owner approval before live use.
+
+Post-test read-only verification confirmed OpenAI / gpt-6-luna / Responses,
+inactive mode, live Knowledge disabled and no chat messages attached to this
+demo agent. No FAQs were published, no WhatsApp messages were sent, no channel
+was activated and the PSDF chatbot remained unchanged.
