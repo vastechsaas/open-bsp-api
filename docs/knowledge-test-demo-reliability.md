@@ -117,3 +117,39 @@ Final affected UI checks also passed in a clean Test-only session:
 The 11 total manual UI requests (eight retests plus these three affected wording
 checks) all returned on their first attempt. No customer messages, publishing,
 agent activation, WhatsApp dispatch or PSDF deployment occurred.
+
+## OpenAI Luna demo configuration — 25 December 2026
+
+The owner supplied a local API-key file. Its contents were read in memory, never
+printed or committed, and transferred through encrypted SSH standard input.
+OpenAI `GET /v1/models/gpt-6-luna` returned HTTP 200 for that key. This confirms
+model access, not the prepaid balance or successful paid generation.
+
+Only `Shop Optica Demo (Test only)` in Rafiq & Sons changed provider
+credentials: OpenAI, `gpt-6-luna`, Responses. Its mode remains inactive and live
+Knowledge remains disabled. Instructions, Behavior, tools, FAQ drafts, other
+agents and all organization/WhatsApp/bridge fingerprints were preserved. No
+global provider secret or default agent was changed.
+
+The Test endpoint now sends `reasoning.effort: none` only for this exact OpenAI
+model, only when the sandbox usage hook is present. Other models and live
+requests retain their existing defaults. The pinned SDK predates this documented
+wire value, so a narrow typed compatibility bridge is used instead of a shared
+SDK upgrade. Official model reference:
+<https://developers.openai.com/api/docs/models/gpt-6-luna>.
+
+34 focused context/preview/adapter checks passed. The local Postgres check was
+rerun successfully after starting Docker. Full validation passed the non-DB
+checks and reached the same six known unrelated database test-file failures
+listed above. No unrelated schema repair was attempted.
+
+Fresh protected rollback backup:
+`/home/ubuntu/wababase/backups/luna-demo-20261225T130858Z`. Isolated Test
+entrypoint bundle SHA-256:
+`976fca47a4896f7296f0b991d1e2da5bffd6a6bd76100d14fd9b58293acf582b`. Shared live
+adapter and container uptime were unchanged; no services restarted.
+
+End-to-end paid Test-screen verification is pending the owner's sign-in: both
+available browser sessions were at login, with Chrome on production and Edge on
+staging. No credentials were extracted from browser storage, no sessions minted,
+and no paid provider calls or WhatsApp messages were sent during configuration.

@@ -70,6 +70,10 @@ export async function generatePreview(
       instructions: prompt,
       input,
       tools: [],
+      // Luna supports none; leave every other model/provider's defaults alone.
+      ...(extra.api_url === "openai" && extra.model === "gpt-6-luna" && {
+        previewReasoningEffort: "none" as const,
+      }),
     });
     if (result.status && result.status !== "completed") {
       throw Error("Incomplete preview response");

@@ -102,6 +102,7 @@ async function mockPreview(
   response: unknown,
   maxTokens: number | undefined,
   inspect: (body: Record<string, unknown>) => void = () => {},
+  providerModel: { api_url?: string; model?: string } = {},
 ) {
   const original = globalThis.fetch;
   let providerCalls = 0;
@@ -128,7 +129,12 @@ async function mockPreview(
       {
         id: crypto.randomUUID(),
         organization_id: crypto.randomUUID(),
-        extra: { protocol, api_key: "fake", max_tokens: maxTokens },
+        extra: {
+          protocol,
+          api_key: "fake",
+          max_tokens: maxTokens,
+          ...providerModel,
+        },
       } as Parameters<typeof generatePreview>[1],
       "Use supplied facts only",
       "Current question",
@@ -139,6 +145,32 @@ async function mockPreview(
     assert.equal(providerCalls, 1, "Never automatically repeat a paid call");
   }
 }
+
+Deno.test("Luna FAQ preview disables reasoning without changing other model defaults", async () => {
+  for (const model of ["gpt-6-luna", "gpt-5-mini"]) {
+    await mockPreview(
+      "responses",
+      {
+        status: "completed",
+        output: [{
+          type: "message",
+          status: "completed",
+          content: [{ type: "output_text", text: "FAQ answer" }],
+        }],
+      },
+      1800,
+      (body) => {
+        assert.deepEqual(
+          body.reasoning,
+          model === "gpt-6-luna" ? { effort: "none" } : undefined,
+        );
+        assert.equal(body.tools, undefined);
+        assert.equal(body.store, false);
+      },
+      { api_url: "openai", model },
+    );
+  }
+});
 
 for (const protocol of ["responses", "chat_completions"]) {
   const result = (text: string, complete = true) =>

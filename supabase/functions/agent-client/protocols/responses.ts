@@ -92,6 +92,8 @@ const RESPOND_TOOL: ResponsesTool = {
 
 export interface ResponsesRequest {
   knowledgeLookupRequired?: boolean;
+  // Only honored by the sandbox's usage hook; never changes live requests.
+  previewReasoningEffort?: "none";
   input: ResponseInputItem[];
   tools: ResponsesTool[];
   instructions: string;
@@ -462,6 +464,17 @@ export class ResponsesHandler
           input,
           temperature: agent.extra.temperature ?? undefined,
           max_output_tokens: agent.extra.max_tokens ?? undefined,
+          ...(this.context.previewUsage && request.previewReasoningEffort && {
+            // Pinned SDK 5.23 predates Luna's documented "none" wire value.
+            // Keep this narrow preview-only bridge instead of upgrading the
+            // shared SDK or changing any live model's request parameters.
+            // https://developers.openai.com/api/docs/models/gpt-6-luna
+            reasoning: {
+              effort: request.previewReasoningEffort,
+            } as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming[
+              "reasoning"
+            ],
+          }),
           tools: request.tools.length ? request.tools : undefined,
           tool_choice: request.knowledgeLookupRequired
             ? { type: "function", name: "business_knowledge" }
