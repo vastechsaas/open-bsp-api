@@ -75,6 +75,23 @@ can be separately designed and approved later.
 Published from the documentation-only `whatsapp-calling-design-docs` branch,
 based on backend Main commit `efa45db`. Main and staging are not merged by this
 documentation task. No calls/messages are sent and no services or configurations
-are changed. See the documentation pull request for validation evidence.
+are changed. Creating a draft pull request was blocked by the connected GitHub
+integration's permissions; publication of this branch is not approval to merge.
+
+### Documentation validation
+
+- All five Mermaid diagrams passed syntax parsing; all 35 relative document
+  links and heading anchors resolved. Formatting, credential-pattern scan and
+  Git whitespace checks passed. No browser/SVG visual inspection is claimed.
+- `npm run validate:quick -- --base=origin/main` passed.
+- Full validation ran. Non-database checks passed; the local database suite
+  reported failures in six existing test files: `agent_transfer`,
+  `campaign_media_cache`, `conversation_queue_transfer`,
+  `integration_availability`, `media_preprocessing` and `module_permissions` (70
+  files / 1,646 assertions). No application or database files changed here.
+- Installing the pinned voice-service dependencies reported existing audit
+  advisories: eight moderate, one high and one critical. Package/lock files
+  remain unchanged; no automatic dependency fix was applied.
+- No live calling test, schema migration or deployment was performed.
 
 [Back to documentation index](../../README.md)
