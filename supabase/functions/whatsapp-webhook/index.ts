@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { retainIncomingCalls } from "./calls.ts";
 import { createApiClient } from "../_shared/supabase.ts";
 import {
   episodeSchema,
@@ -560,6 +561,22 @@ async function processMessage(request: Request): Promise<Response> {
 
   if (payload.object !== "whatsapp_business_account") {
     return new Response("Unexpected object", { status: 400 });
+  }
+
+  // Calls take a durable fast path before message/media work. Never log their
+  // SDP or let them enter messages, agent-client or the campaign dispatcher.
+  for (const entry of payload.entry) {
+    for (const change of entry.changes) {
+      if ((change.field as string) === "calls" && !receiptsOnly) {
+        await retainIncomingCalls(client, entry.id, change.value);
+      }
+    }
+    entry.changes = entry.changes.filter((change) =>
+      (change.field as string) !== "calls"
+    );
+  }
+  if (payload.entry.every((entry) => entry.changes.length === 0)) {
+    return new Response();
   }
 
   // Collect all unique organization addresses and build lookup map

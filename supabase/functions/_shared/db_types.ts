@@ -4431,6 +4431,237 @@ export type Database = {
           },
         ]
       }
+      whatsapp_call_actions: {
+        Row: {
+          action: string
+          call_id: string
+          error_category: string | null
+          finished_at: string | null
+          id: string
+          payload_hash: string
+          reserved_at: string
+          session_hash: string | null
+          state: string
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          call_id: string
+          error_category?: string | null
+          finished_at?: string | null
+          id: string
+          payload_hash: string
+          reserved_at?: string
+          session_hash?: string | null
+          state?: string
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          call_id?: string
+          error_category?: string | null
+          finished_at?: string | null
+          id?: string
+          payload_hash?: string
+          reserved_at?: string
+          session_hash?: string | null
+          state?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_call_actions_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_calls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_call_events: {
+        Row: {
+          call_id: string
+          event_type: string
+          identity: string
+          provider_at: string
+          received_at: string
+        }
+        Insert: {
+          call_id: string
+          event_type: string
+          identity: string
+          provider_at: string
+          received_at?: string
+        }
+        Update: {
+          call_id?: string
+          event_type?: string
+          identity?: string
+          provider_at?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_call_events_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_calls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_call_sessions: {
+        Row: {
+          answer: string | null
+          call_id: string
+          cleanup_attempts: number
+          expires_at: string
+          lease_until: string | null
+          next_cleanup_at: string
+          offer: string | null
+          pending_action_id: string | null
+          session_hash: string | null
+          user_id: string | null
+        }
+        Insert: {
+          answer?: string | null
+          call_id: string
+          cleanup_attempts?: number
+          expires_at: string
+          lease_until?: string | null
+          next_cleanup_at?: string
+          offer?: string | null
+          pending_action_id?: string | null
+          session_hash?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          answer?: string | null
+          call_id?: string
+          cleanup_attempts?: number
+          expires_at?: string
+          lease_until?: string | null
+          next_cleanup_at?: string
+          offer?: string | null
+          pending_action_id?: string | null
+          session_hash?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_call_sessions_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: true
+            referencedRelation: "whatsapp_calls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_call_settings: {
+        Row: {
+          capability_confirmed: boolean
+          enabled: boolean
+          organization_address: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          capability_confirmed?: boolean
+          enabled?: boolean
+          organization_address: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          capability_confirmed?: boolean
+          enabled?: boolean
+          organization_address?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_call_settings_organization_id_organization_addres_fkey"
+            columns: ["organization_id", "organization_address"]
+            isOneToOne: true
+            referencedRelation: "organizations_addresses"
+            referencedColumns: ["organization_id", "address"]
+          },
+        ]
+      }
+      whatsapp_calls: {
+        Row: {
+          accepted_at: string | null
+          answering_agent_id: string | null
+          contact_address: string
+          conversation_id: string | null
+          created_at: string
+          ended_at: string | null
+          id: string
+          organization_address: string
+          organization_id: string
+          outcome: string | null
+          provider_call_id: string
+          revision: number
+          ring_expires_at: string
+          state: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          answering_agent_id?: string | null
+          contact_address: string
+          conversation_id?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          organization_address: string
+          organization_id: string
+          outcome?: string | null
+          provider_call_id: string
+          revision?: number
+          ring_expires_at: string
+          state: string
+        }
+        Update: {
+          accepted_at?: string | null
+          answering_agent_id?: string | null
+          contact_address?: string
+          conversation_id?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          organization_address?: string
+          organization_id?: string
+          outcome?: string | null
+          provider_call_id?: string
+          revision?: number
+          ring_expires_at?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_calls_organization_id_answering_agent_id_fkey"
+            columns: ["organization_id", "answering_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calls_organization_id_conversation_id_fkey"
+            columns: ["organization_id", "conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calls_organization_id_organization_address_fkey"
+            columns: ["organization_id", "organization_address"]
+            isOneToOne: false
+            referencedRelation: "organizations_addresses"
+            referencedColumns: ["organization_id", "address"]
+          },
+        ]
+      }
       whatsapp_integration_health: {
         Row: {
           created_at: string
@@ -5072,6 +5303,10 @@ export type Database = {
         }
         Returns: string
       }
+      can_read_whatsapp_call: {
+        Args: { p_conversation_id: string; p_organization_id: string }
+        Returns: boolean
+      }
       cancel_campaign: {
         Args: { p_campaign_id: string; p_organization_id: string }
         Returns: Json
@@ -5163,6 +5398,15 @@ export type Database = {
           message_id: string
         }[]
       }
+      claim_whatsapp_call: {
+        Args: {
+          p_call_id: string
+          p_expected_revision: number
+          p_session: string
+        }
+        Returns: Json
+      }
+      claim_whatsapp_call_cleanup: { Args: never; Returns: Json }
       claim_whatsapp_web_bot_job: {
         Args: { p_job_id: string }
         Returns: {
@@ -5256,6 +5500,15 @@ export type Database = {
       complete_whatsapp_web_bot_job: {
         Args: { p_job_id: string; p_lease_until: string; p_result: Json }
         Returns: boolean
+      }
+      configure_whatsapp_calling: {
+        Args: {
+          p_address: string
+          p_capability_confirmed: boolean
+          p_enabled: boolean
+          p_organization_id: string
+        }
+        Returns: undefined
       }
       configure_whatsapp_web_bot: {
         Args: {
@@ -5695,6 +5948,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      finish_whatsapp_call_action: {
+        Args: {
+          p_error_category?: string
+          p_request_id: string
+          p_result: string
+        }
+        Returns: Json
+      }
       get_authorized_orgs: {
         Args: { role?: Database["public"]["Enums"]["role"] }
         Returns: string[]
@@ -6076,6 +6337,10 @@ export type Database = {
           updated_at: string
         }[]
       }
+      heartbeat_whatsapp_call: {
+        Args: { p_call_id: string; p_session: string }
+        Returns: boolean
+      }
       ingest_campaign_receipt: {
         Args: {
           p_correlation?: string
@@ -6098,6 +6363,10 @@ export type Database = {
           p_provider_conversation: string
           p_timestamp: string
         }
+        Returns: string
+      }
+      ingest_whatsapp_call: {
+        Args: { p_event: Json; p_phone: string; p_waba: string }
         Returns: string
       }
       ingest_whatsapp_web_batch: {
@@ -6859,6 +7128,20 @@ export type Database = {
           total_count: number
         }[]
       }
+      list_whatsapp_calls_page: {
+        Args: {
+          p_conversation_id?: string
+          p_current_only?: boolean
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+        }
+        Returns: {
+          call: Json
+          total_count: number
+        }[]
+      }
       lock_campaign_sending_policy: {
         Args: { p_organization_id: string }
         Returns: undefined
@@ -7321,6 +7604,16 @@ export type Database = {
         Returns: undefined
       }
       require_platform_admin: { Args: never; Returns: string }
+      reserve_whatsapp_call_action: {
+        Args: {
+          p_action: string
+          p_call_id: string
+          p_request_id: string
+          p_sdp?: string
+          p_session: string
+        }
+        Returns: Json
+      }
       resolve_chatbot_webhook_credential: {
         Args: { p_credential_id: string; p_organization_id: string }
         Returns: Json
@@ -7884,6 +8177,7 @@ export type Database = {
         Returns: string[]
       }
       wake_whatsapp_attachment_recovery: { Args: never; Returns: undefined }
+      wake_whatsapp_call_cleanup: { Args: never; Returns: undefined }
       whatsapp_account_sync_status: {
         Args: { p_address: string; p_organization_id: string }
         Returns: Json
@@ -7942,7 +8236,6 @@ export type Database = {
           public: boolean | null
           type: Database["storage"]["Enums"]["buckettype"]
           updated_at: string | null
-          versioning_status: string
         }
         Insert: {
           allowed_mime_types?: string[] | null
@@ -7956,7 +8249,6 @@ export type Database = {
           public?: boolean | null
           type?: Database["storage"]["Enums"]["buckettype"]
           updated_at?: string | null
-          versioning_status?: string
         }
         Update: {
           allowed_mime_types?: string[] | null
@@ -7970,7 +8262,6 @@ export type Database = {
           public?: boolean | null
           type?: Database["storage"]["Enums"]["buckettype"]
           updated_at?: string | null
-          versioning_status?: string
         }
         Relationships: []
       }
@@ -8143,12 +8434,9 @@ export type Database = {
       }
       objects: {
         Row: {
-          archived_at: string | null
           bucket_id: string | null
           created_at: string | null
           id: string
-          is_delete_marker: boolean
-          is_versioned: boolean
           last_accessed_at: string | null
           metadata: Json | null
           name: string | null
@@ -8160,12 +8448,9 @@ export type Database = {
           version: string | null
         }
         Insert: {
-          archived_at?: string | null
           bucket_id?: string | null
           created_at?: string | null
           id?: string
-          is_delete_marker?: boolean
-          is_versioned?: boolean
           last_accessed_at?: string | null
           metadata?: Json | null
           name?: string | null
@@ -8177,12 +8462,9 @@ export type Database = {
           version?: string | null
         }
         Update: {
-          archived_at?: string | null
           bucket_id?: string | null
           created_at?: string | null
           id?: string
-          is_delete_marker?: boolean
-          is_versioned?: boolean
           last_accessed_at?: string | null
           metadata?: Json | null
           name?: string | null
