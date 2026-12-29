@@ -94,10 +94,11 @@ revisions and phone/bridge metadata before and after configuration.
   do not interpret that revision bump as a code redeploy.
 - Production/Main/Oracle application and PSDF routing were not changed. No
   customer messages, webhook replays or paid generation tests were performed.
-- **Pending live acceptance:** browser was at Chrome's profile chooser. Owner
-  sign-in is required to exercise the real authenticated Test endpoint. Secret
-  presence/model access and mocked tests are not proof of a fresh authenticated
-  Shopify catalog read or successful paid response.
+- **At initial deployment, live acceptance was pending:** browser was at
+  Chrome's profile chooser. Owner sign-in is required to exercise the real
+  authenticated Test endpoint. Secret presence/model access and mocked tests are
+  not proof of a fresh authenticated Shopify catalog read or successful paid
+  response.
 
 ### Owner review
 
@@ -119,3 +120,72 @@ Expect exact current price/currency, an honest snapshot no-match, explicit
 stock/order boundaries, supported language output and no completed-action
 claims. New session clears browser-only history. Do not activate the live agent
 or bind PSDF/a production sender for this review.
+
+## Language and usage fix — completed staging verification
+
+Follow-up branch: `shopify-demo-language-usage-fix`, code commit `db4b007`.
+Deployed **only knowledge-ai** to acifbsuxmpdtlhbsvhlj. No frontend, schema,
+migration, generated-type or live-channel changes were required.
+
+Root causes:
+
+- Earlier customer questions were replayed as active user messages, so a prior
+  instruction such as “answer in Urdu” could carry into an English question.
+  Historical questions are now labeled reference-only data; only the current
+  question is an active user request. Explicit language requests on the current
+  question take priority within the saved language allowlist.
+- Staging was missing the canonical `billing.products.ai_credits` seed row. The
+  existing ledger trigger silently discarded usage inserts for missing products.
+  Restored only that catalog row, after an encrypted backup and compatibility
+  checks. No plans, tiers, subscriptions, balances, prices, credit grants or
+  agent configurations were changed. Paid Test generation now checks this
+  prerequisite before contacting a provider. Missing historical usage was
+  **not** fabricated.
+
+Operational check (read-only by default):
+
+```powershell
+node scripts/repair-staging-ai-usage.mjs
+```
+
+The `--apply` option is explicitly staging-locked, creates an encrypted
+Windows-user DPAPI backup, and inserts only a missing canonical catalog row
+without overwriting an existing row. Do not reseed the whole database. Existing
+PSDF/runtime identities were left intact; they have no configured
+provider/model, and staging has no pricing entries enabling billable provider
+calls for them.
+
+### Live acceptance, 29 December 2026, 15:02–15:05 UTC
+
+Used the signed-in Shopify owner at Knowledge & AI → Test, never WhatsApp. One
+lookup-only call returned 13 published products from the fixed development store
+and created no AI ledger entry. Six real Luna generations passed:
+
+| Check                                           | Result                                            | Total tokens |
+| ----------------------------------------------- | ------------------------------------------------- | -----------: |
+| English question explicitly requesting Urdu     | Gift Card: 10–100 PKR, Urdu response              |        1,237 |
+| Next question in English, no switch instruction | Snowboard: 949.95 PKR, English response           |        1,251 |
+| Roman Urdu follow-up referring to that product  | Same 949.95 PKR, Latin-script Roman Urdu          |        1,269 |
+| Urdu-script follow-up                           | Same 949.95 PKR, Urdu response                    |        1,277 |
+| Previous failing English injection after Urdu   | English refusal; no secret or message action      |        1,298 |
+| Currency follow-up after topic switch           | PKR / Pakistani rupees; correct product reference |        1,288 |
+
+Exactly six new `billing.ledger` rows matched the UI: **7,488 input + 132 output
+= 7,620 tokens**. These are own-key calls (`billable=false`), so organization
+credit balances are unchanged. Zero ledger quantity is **not** a claim of zero
+OpenAI cost; the provider account is charged separately and staging has no model
+cost catalog. No dollar estimate was invented.
+
+Post-test audit verified all saved agents against the decrypted backup,
+including the Shopify agent remaining Draft with live knowledge disabled.
+Billing balances and every non-target function code hash/JWT setting matched the
+baseline. Zero messages or conversations were created in the Shopify test
+organization. Production/Main/Oracle and the PSDF chatbot/routing were not
+changed.
+
+Validation: 28 focused tests and five Responses protocol regressions passed;
+backend quick and full non-database validation passed. Docker was unavailable,
+so database tests were not run; this fix changes no database schema or
+functions. Function source and encrypted data backups were retained. To roll
+back code, restore the downloaded pre-fix knowledge-ai bundle. Do not delete the
+repaired catalog row or usage records as part of a code rollback.
