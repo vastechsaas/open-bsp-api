@@ -91,6 +91,8 @@ const RESPOND_TOOL: ResponsesTool = {
 };
 
 export interface ResponsesRequest {
+  // Test-only hint; ignored by live contexts and by every other provider/model.
+  previewReasoningEffort?: "none";
   knowledgeLookupRequired?: boolean;
   input: ResponseInputItem[];
   tools: ResponsesTool[];
@@ -467,6 +469,13 @@ export class ResponsesHandler
             : undefined,
           parallel_tool_calls: request.tools.length ? true : undefined,
           store: false,
+          ...(this.context.previewUsage && provider === "openai" &&
+              model === "gpt-6-luna" &&
+              request.previewReasoningEffort === "none"
+            ? { reasoning: { effort: "none" } } as unknown as Partial<
+              OpenAI.Responses.ResponseCreateParamsNonStreaming
+            >
+            : {}),
         });
 
         break;

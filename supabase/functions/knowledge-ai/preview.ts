@@ -7,6 +7,7 @@ import type {
 import { ChatCompletionsHandler } from "../agent-client/protocols/chat-completions.ts";
 import { ResponsesHandler } from "../agent-client/protocols/responses.ts";
 import { requireAIAvailable } from "../_shared/feature_controls.ts";
+import { isShopifyDemo } from "./shopify-demo.ts";
 
 // Only call the metered provider adapter. No dispatcher, tool initialization,
 // processResponse (which can resolve media), message persistence or contact lookup.
@@ -62,6 +63,10 @@ export async function generatePreview(
       instructions,
       input,
       tools: [],
+      ...(isShopifyDemo(row) && extra.api_url === "openai" &&
+          extra.model === "gpt-6-luna"
+        ? { previewReasoningEffort: "none" as const }
+        : {}),
     });
     answer = result.output.flatMap((item) =>
       item.type === "message"

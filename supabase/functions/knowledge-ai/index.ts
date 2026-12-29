@@ -8,6 +8,7 @@ import {
 import { corsHeaders } from "../_shared/cors.ts";
 import { behaviorSchema, knowledgeContext } from "./context.ts";
 import { generatePreview } from "./preview.ts";
+import { isShopifyDemo, shopifyDemoContext } from "./shopify-demo.ts";
 
 const base = { org: z.string().uuid(), agent: z.string().uuid() };
 export const agentSettings = z.object({
@@ -100,6 +101,31 @@ export async function handle(req: Request) {
       fallback: "I don’t have a confirmed answer for that yet.",
       enabled: false,
     };
+    if (isShopifyDemo(row)) {
+      const demo = await shopifyDemoContext(
+        service,
+        row,
+        behavior,
+        input.question,
+      );
+      const generated = input.generate && demo.instructions
+        ? await generatePreview(
+          service,
+          row,
+          demo.instructions,
+          input.question,
+          input.prior,
+          800,
+        )
+        : { answer: demo.answer };
+      return reply({
+        ...generated,
+        evidence: [],
+        reason: demo.reason,
+        catalog: demo.catalog,
+        ms: Math.round(performance.now() - started),
+      });
+    }
     const { hits, reason, instructions } = await knowledgeContext(
       caller,
       input.org,
