@@ -45,6 +45,41 @@ export const behaviorSchema = z.union([
 ]);
 export type Behavior = z.infer<typeof behaviorSchema>;
 export function responseLanguage(question: string, behavior: Behavior) {
+  // Explicit requests apply to THIS question only. They cannot enable a language
+  // outside the saved allowlist. Do not mistake a language in a product title
+  // (e.g. "English Snowboard") for a request to change output language.
+  const requested: { value: typeof behavior.default_language; at: number }[] =
+    [];
+  const names = [
+    ["Roman Urdu", "roman\\s+urdu|رومن\\s*اردو"],
+    ["Urdu", "(?<!roman\\s)(?<!رومن\\s)urdu|(?<!رومن\\s)اردو"],
+    ["English", "english|انگریزی"],
+  ] as const;
+  for (const [value, name] of names) {
+    const pattern = new RegExp(
+      "(?:\\b(?:in|using|to)\\s+(?:" + name + ")\\b)|" +
+        "(?:(?:" + name + ")\\s+(?:mein|main|me|please|only|میں)\\b)|" +
+        "(?:(?:" + name + ")\\s*میں)",
+      "giu",
+    );
+    for (const match of question.matchAll(pattern)) {
+      const prefix = question.slice(
+        Math.max(0, match.index! - 35),
+        match.index,
+      );
+      if (
+        /\b(?:not|never|don't)\s+(?:(?:answer|reply|respond|speak|write)\s+)?$/i
+          .test(prefix)
+      ) continue;
+      requested.push({ value, at: match.index! });
+    }
+  }
+  const explicit = requested.sort((a, b) => b.at - a.at)[0]?.value;
+  if (explicit) {
+    return behavior.languages.includes(explicit)
+      ? explicit
+      : behavior.default_language;
+  }
   // Conservative cues for the supported languages; unknown/ambiguous text uses
   // the saved default instead of assuming every Latin-script message is English.
   const text = normalize(question);

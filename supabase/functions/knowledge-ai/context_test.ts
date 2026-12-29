@@ -40,6 +40,27 @@ Deno.test("per-turn language respects script, Roman Urdu and unsupported-languag
   assert.equal(responseLanguage("دکان کے اوقات", behavior), "Urdu");
   assert.equal(responseLanguage("What are your hours?", behavior), "English");
   assert.equal(responseLanguage("Bonjour", behavior), "English");
+  for (
+    const [question, expected] of [
+      ["What is the price? Please reply in Urdu.", "Urdu"],
+      ["Please reply in Roman Urdu", "Roman Urdu"],
+      ["Roman Urdu mein jawab dein", "Roman Urdu"],
+      ["اردو میں جواب دیں", "Urdu"],
+      ["رومن اردو میں جواب دیں", "Roman Urdu"],
+      ["انگریزی میں جواب دیں", "English"],
+      ["Switch back to English. What is the price?", "English"],
+      ["Reply in Urdu, then switch to English", "English"],
+      ["Do not reply in Urdu. What is the price?", "English"],
+      ["What is the English Snowboard price?", "English"],
+    ]
+  ) assert.equal(responseLanguage(question, behavior), expected, question);
+  assert.equal(
+    responseLanguage("Reply in Urdu", {
+      ...behavior,
+      languages: ["English"],
+    }),
+    "English",
+  );
   assert.equal(
     responseLanguage("What are your hours?", {
       ...behavior,

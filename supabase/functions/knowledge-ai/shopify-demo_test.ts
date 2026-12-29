@@ -253,6 +253,9 @@ for (const generate of [false, true]) {
             },
           });
         }
+        if (url.pathname === "/rest/v1/products") {
+          return Response.json({ id: "ai_credits" });
+        }
         if (url.pathname === "/rest/v1/costs") return Response.json([]);
         if (url.pathname === "/rest/v1/ledger") {
           assert(generate);
