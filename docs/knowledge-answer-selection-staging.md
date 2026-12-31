@@ -75,6 +75,17 @@ off.
 
 ## Deployment and rollback
 
+Staging deployment completed at code commit `4788fd9`: both `knowledge-ai` and
+`agent-client` were deployed successfully to the approved project. The feature
+branch and `meta_vista_backend` contain the code; Main remains `efa45db`.
+Post-deploy read-only baseline again passed 45/45. The safety verifier confirmed
+all agent/org settings, phone routing and FAQ/document content were unchanged,
+with 15 selected FAQs, zero documents and source selection revision 1. Public
+API smoke checks returned scoped lookup 200 with exact evidence, anonymous
+source access 401, and unauthenticated Test access 401. Downloaded deployed
+bundles were compared with the committed context and query planner. Generated UI
+replies remain pending an authenticated staging browser session.
+
 Both `knowledge-ai` and `agent-client` bundle the shared context, so deploy both
 to the confirmed staging ref after validation. There is no database migration.
 
