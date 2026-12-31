@@ -1,5 +1,30 @@
 # Knowledge reliability: first staging slice
 
+## Delivered to staging, 31 December 2026
+
+- Backend feature commit: `ee95700`; frontend: `f12e4a7`.
+- Both staging branches were fast-forwarded; Main and Oracle were not updated.
+- Fresh verified encrypted backup preceded the single new migration. Both
+  `knowledge-ai` and `agent-client` were deployed to `acifbsuxmpdtlhbsvhlj`.
+- The inactive **Shop Optica FAQ Assistant (PSDF Staging)** now selects its 15
+  existing FAQs. All agent/provider settings, organization settings, routing and
+  FAQ/document records matched the backup fingerprints after deployment.
+- Staging smoke checks passed for private privileges, explicit empty scope,
+  service-role scope and rejection of live draft access. The temporary scope
+  changes were rolled back. Review found zero exact duplicate/alias-conflict
+  pairs among active answers; no answers were deleted or rewritten.
+- [Post-rollout baseline](knowledge/optica-scoped-results.json) remains 39/45,
+  matching the pre-change baseline. The six recorded flags are next-phase work.
+- Full frontend validation passed: 570 tests, strict generated-type sync,
+  TypeScript, lint (existing 405 warnings, zero errors), and production build.
+- Vercel reported successful builds. The live staging Knowledge bundle was
+  checked for the source-selection and review RPCs.
+- No paid AI calls, customer messages, production changes or PSDF routing
+  changes.
+
+Review at <https://vistagalaxy.vastech.biz/knowledge> in **PSDF ChatBot to Chat
+Center**: Q&A → review; Behavior → select the Optica agent → knowledge sources.
+
 ## Validation notes
 
 - Full backend validation passed: 73 database test files, 1,820 checks, Edge

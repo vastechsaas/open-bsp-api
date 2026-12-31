@@ -25,7 +25,7 @@ const dir = join(
 );
 mkdirSync(dir, { recursive: true });
 const action = process.argv[2] ?? "audit";
-assert(["audit", "backup", "select-demo", "verify"].includes(action));
+assert(["audit", "backup", "select-demo", "verify", "smoke"].includes(action));
 function query(sql) {
   const path = join(dir, "operation.sql");
   writeFileSync(path, sql);
@@ -78,7 +78,33 @@ const safe = (s) => ({
     s.entries.filter((e) => e.organization_id === org && !e.disabled).length,
   documents: s.documents.filter((d) => d.organization_id === org).length,
 });
-if (action === "backup") {
+if (action === "smoke") {
+  const rows = query(`begin;
+do $smoke$ declare s jsonb; begin
+ perform set_config('request.jwt.claims','{"sub":"${owner}","role":"authenticated"}',true);
+ s:=public.get_knowledge_agent_sources('${org}','${agent}');
+ if s->>'mode'<>'selected' or jsonb_array_length(s->'entry_ids')<>15 then raise exception 'Unexpected demo selection'; end if;
+ if has_function_privilege('anon','public.get_knowledge_agent_sources(uuid,uuid)','EXECUTE')
+  or has_function_privilege('service_role','public.save_knowledge_agent_sources(uuid,uuid,integer,text,uuid[],uuid[])','EXECUTE')
+  or has_table_privilege('authenticated','public.knowledge_agent_sources','SELECT') then raise exception 'Unexpected source privileges'; end if;
+ perform public.save_knowledge_agent_sources('${org}','${agent}',(s->>'revision')::integer,'selected');
+ if exists(select 1 from public.match_knowledge('${org}','shop timings',false,'${agent}')) then raise exception 'Empty selection widened'; end if;
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ if exists(select 1 from public.match_knowledge('${org}','shop timings',false,'${agent}')) then raise exception 'Live selection widened'; end if;
+ begin
+  perform public.match_knowledge('${org}','shop timings',true,'${agent}');
+  raise exception 'Live draft access allowed';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claims','{"sub":"${owner}","role":"authenticated"}',true);
+end; $smoke$;
+select jsonb_build_object('source_scope_passed',true,'live_scope_passed',true,
+ 'privileges_passed',true,'rolled_back',true,
+ 'review_pairs',(select count(*) from public.list_knowledge_review_page('${org}')),
+ 'qa_total',(select max(total_count) from public.list_knowledge_sources_page('${org}','${agent}')),
+ 'agent_name',(select name from public.agents where id='${agent}')) as result;
+rollback;`);
+  console.log(JSON.stringify({ project, ...rows[0].result }));
+} else if (action === "backup") {
   const data = snapshot();
   assert(data.organization && data.agent, "Demo not found");
   const path = join(
@@ -206,11 +232,21 @@ if (action === "backup") {
       data.document_answers,
     ]),
   );
+  const selection = query(`begin read only;
+do $identity$ begin perform set_config('request.jwt.claims','{"sub":"${owner}","role":"authenticated"}',true); end $identity$;
+select public.get_knowledge_agent_sources('${org}','${agent}') as selection; commit;`)[
+    0
+  ].selection;
+  assert.equal(selection.mode, "selected");
+  assert.equal(selection.entry_ids.length, 15);
+  assert.equal(selection.document_ids.length, 0);
   console.log(
     JSON.stringify({
       ...safe(data),
       agent_and_routing_settings_unchanged: true,
       faq_and_document_data_unchanged: true,
+      selected_faqs: selection.entry_ids.length,
+      selection_revision: selection.revision,
     }),
   );
 } else console.log(JSON.stringify(safe(snapshot())));
