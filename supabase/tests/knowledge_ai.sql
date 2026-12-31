@@ -55,6 +55,6 @@ reset role;
 select set_config('request.jwt.claim.role','service_role',true);
 set local role service_role;
 select throws_ok($$select * from public.match_knowledge('10000000-0000-4000-8000-000000000104','hours',true)$$,'42501',null,'Live service cannot preview');
-select is((select answer from public.match_knowledge('10000000-0000-4000-8000-000000000104','hours')),'11 to 7','Service published only');
+select throws_ok($$select * from public.match_knowledge('10000000-0000-4000-8000-000000000104','hours')$$,'42501',null,'Service requires an agent-scoped lookup');
 select * from finish();
 rollback;

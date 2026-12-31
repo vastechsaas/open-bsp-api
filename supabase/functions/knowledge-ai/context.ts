@@ -152,12 +152,14 @@ export async function knowledgeContext(
   question: string,
   prior: string[],
   drafts = false,
+  agent?: string,
 ) {
   const lookup = (text: string) =>
     client.rpc("match_knowledge", {
       p_organization_id: org,
       p_question: text,
       p_drafts: drafts,
+      p_agent_id: agent,
     }).throwOnError();
   let { data } = await lookup(question);
   // Preserve exact aliases, but don't rank topics using incidental connective words.

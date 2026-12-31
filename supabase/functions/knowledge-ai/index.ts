@@ -133,6 +133,7 @@ export async function handle(req: Request) {
       input.question,
       input.prior,
       input.drafts,
+      input.agent,
     );
     const evidence = hits.map((
       { entry_id, version, question, source, branch },

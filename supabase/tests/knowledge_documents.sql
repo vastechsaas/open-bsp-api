@@ -94,7 +94,7 @@ select public.knowledge_document_worker('generated',(current_setting('test.gen10
  (current_setting('test.gen105')::jsonb->'job'->>'lease')::uuid,
  '{"items":[{"question":"Doctor hours?","answer":"Ask for the confirmed doctor schedule","sections":[1]}],"has_more":true}');
 select is((select count(*) from public.knowledge_document_answers where organization_id='10000000-0000-4000-8000-000000000105'),2::bigint,'Model creates a linked draft transactionally');
-select is((select count(*) from public.match_knowledge('10000000-0000-4000-8000-000000000105','Doctor hours?') where question='Doctor hours?'),0::bigint,'Model output not automatically published');
+select is((select count(*) from public.match_knowledge('10000000-0000-4000-8000-000000000105','Doctor hours?',false,'70000000-0000-4000-8000-000000000105') where question='Doctor hours?'),0::bigint,'Model output not automatically published');
 select throws_ok($$select public.knowledge_document_worker('generated',(current_setting('test.gen105')::jsonb->'job'->>'id')::uuid,
  (current_setting('test.gen105')::jsonb->'job'->>'lease')::uuid,'{"items":[]}')$$,'40001',null,'Duplicate completion cannot insert drafts twice');
 select is((select cursor from public.knowledge_document_jobs where organization_id='10000000-0000-4000-8000-000000000105' and kind='generate'),0,'Dense batch can continue without skipping its remaining questions');

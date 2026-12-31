@@ -1,0 +1,238 @@
+[
+  {
+    "key": "optica.hours",
+    "question": "What are your shop timings?",
+    "answer": "Monday to Saturday: 11 AM to 10 PM. Sunday: 3 PM to 10 PM.",
+    "aliases": [
+      "Shop timing?",
+      "What time do you open and close?",
+      "opening hours",
+      "dukan kab khulti hai",
+      "shop timings kya hain",
+      "دکان کے اوقات کیا ہیں؟"
+    ],
+    "tags": ["hours", "timings"],
+    "category": "Shop timings",
+    "branch": "",
+    "source": "Customer FAQ Q1 · https://docs.google.com/document/d/15hUfO8lrHuYXzEWzekYmm6aJTAzPhQ0J8OFNwriRCMQ"
+  },
+  {
+    "key": "optica.sunday",
+    "question": "Are you open on Sunday?",
+    "answer": "Yes, we are open on Sunday from 3 PM to 10 PM.",
+    "aliases": [
+      "Is shop open on Sunday?",
+      "Sunday timings?",
+      "Are you open Sunday?",
+      "Sunday ko shop khuli hoti hai",
+      "اتوار کو دکان کھلی ہوتی ہے؟"
+    ],
+    "tags": ["sunday", "اتوار"],
+    "category": "Shop timings",
+    "branch": "",
+    "source": "Customer FAQ Q4 · https://docs.google.com/document/d/15hUfO8lrHuYXzEWzekYmm6aJTAzPhQ0J8OFNwriRCMQ"
+  },
+  {
+    "key": "optica.friday",
+    "question": "Do you close for Friday prayers?",
+    "answer": "Our Friday prayer break is from 1 PM to 2 PM.",
+    "aliases": [
+      "Friday prayer breaks?",
+      "Friday prayer break",
+      "Jumma break kitne baje hoti hai",
+      "جمعہ کی نماز کا وقفہ کب ہے؟"
+    ],
+    "tags": ["friday", "prayer", "jumma", "جمعہ"],
+    "category": "Shop timings",
+    "branch": "",
+    "source": "Customer FAQ Q2 · https://docs.google.com/document/d/15hUfO8lrHuYXzEWzekYmm6aJTAzPhQ0J8OFNwriRCMQ"
+  },
+  {
+    "key": "optica.doctor",
+    "question": "What are the doctor timings?",
+    "answer": "Dr Tehreem: 1 PM to 5:30 PM. Dr Ajmal: 6 PM to 9:30 PM.",
+    "aliases": [
+      "Doctor timings?",
+      "Doctor timing?",
+      "What time is the doctor available?",
+      "Dr Tehreem timings?",
+      "Dr Ajmal timings?",
+      "doctor kab hotay hain",
+      "ڈاکٹر کے اوقات کیا ہیں؟"
+    ],
+    "tags": ["doctor", "schedule", "tehreem", "ajmal", "ڈاکٹر"],
+    "category": "Doctor visits",
+    "branch": "",
+    "source": "Customer FAQ Q3 · https://docs.google.com/document/d/15hUfO8lrHuYXzEWzekYmm6aJTAzPhQ0J8OFNwriRCMQ"
+  },
+  {
+    "key": "optica.appointment",
+    "question": "Do I need a doctor appointment?",
+    "answer": "No appointment is needed; you can visit as a walk-in.",
+    "aliases": [
+      "Doctor appointment needed or not?",
+      "Do I need an appointment?",
+      "Can I walk in?",
+      "appointment leni zaroori hai",
+      "کیا اپائنٹمنٹ ضروری ہے؟"
+    ],
+    "tags": ["appointment", "walk-in", "اپائنٹمنٹ"],
+    "category": "Doctor visits",
+    "branch": "",
+    "source": "Customer FAQ Q6 · https://docs.google.com/document/d/15hUfO8lrHuYXzEWzekYmm6aJTAzPhQ0J8OFNwriRCMQ"
+  },
+  {
+    "key": "optica.preparation",
+    "question": "How long does it take to prepare glasses?",
+    "answer": "Usually 1–2 days, depending on your prescription.",
+    "aliases": [
+      "Glasses ready in how much days?",
+      "When will my glasses be ready?",
+      "Glasses ready in how many days?",
+      "chashma kitne din mein tayar hota hai",
+      "چشمہ کتنے دن میں تیار ہوتا ہے؟"
+    ],
+    "tags": ["preparation", "ready", "days", "tayar"],
+    "category": "Glasses preparation",
+    "branch": "",
+    "source": "Customer FAQ Q5 · https://docs.google.com/document/d/15hUfO8lrHuYXzEWzekYmm6aJTAzPhQ0J8OFNwriRCMQ"
+  },
+  {
+    "key": "optica.branches",
+    "question": "Where are your shops in Lahore?",
+    "answer": "Our Lahore shops are in DHA Phase 3, DHA Phase 6, Gulberg/Liberty, Kasoori Road and Packages Mall. Which area would you like the address for?",
+    "aliases": [
+      "Where is your shops in Lahore?",
+      "Lahore branches?",
+      "Where are your Lahore branches?",
+      "Lahore mein branches kahan hain",
+      "لاہور میں آپ کی دکانیں کہاں ہیں؟"
+    ],
+    "tags": ["lahore", "branches", "locations", "لاہور"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Customer FAQ Q14–Q15 (addresses supplied by website notes) · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.dha3",
+    "question": "Where is your DHA Phase 3 shop?",
+    "answer": "182-Y, Street 12, Y Block, DHA Phase 3, Lahore 54000.",
+    "aliases": [
+      "DHA Phase 3",
+      "DHA 3 address",
+      "Y Block address?",
+      "Where is your Y Block shop?",
+      "DHA phase 3 branch kahan hai"
+    ],
+    "tags": ["address", "dha3", "y-block"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Website-listed address · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.dha6",
+    "question": "Where is your DHA Phase 6 shop?",
+    "answer": "102-MB, Shabbir Sharif Road, DHA Phase 6, Lahore.",
+    "aliases": [
+      "DHA Phase 6",
+      "DHA 6 address",
+      "DHA phase 6 branch kahan hai",
+      "Where is your Phase 6 branch?"
+    ],
+    "tags": ["address", "dha6"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Website-listed address · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.liberty",
+    "question": "Where is your Liberty shop?",
+    "answer": "97-D1, Gulberg III, near Liberty Roundabout, Lahore 54000.",
+    "aliases": [
+      "Liberty address?",
+      "Gulberg branch address?",
+      "Where is your Gulberg shop?",
+      "Liberty branch kahan hai"
+    ],
+    "tags": ["address", "liberty", "gulberg"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Website-listed address · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.kasoori",
+    "question": "Where is your Kasoori Road shop?",
+    "answer": "Shop 2, Ground Floor, 1A-3, Amaan Square, Mian Mehmood Ali Kasoori Road, Block A3, Gulberg III, Lahore 54000.",
+    "aliases": [
+      "Kasoori Road address?",
+      "Kasuri Road branch address?",
+      "Kasoori Road branch kahan hai"
+    ],
+    "tags": ["address", "kasoori", "kasuri"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Website-listed address · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.packages",
+    "question": "Where is your Packages Mall shop?",
+    "answer": "2nd Floor, Packages Mall, Main Walton Road, Nishtar Town, Lahore 54750.",
+    "aliases": [
+      "Packages Mall address?",
+      "Where in Packages Mall are you?",
+      "Packages Mall branch kahan hai"
+    ],
+    "tags": ["address", "packages", "mall"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Website-listed address · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.islamabad",
+    "question": "Where is your Islamabad branch?",
+    "answer": "Our Islamabad branch is at Shop #12, Beverly Center, F-6/1, Blue Area, Islamabad 44000.",
+    "aliases": [
+      "Branches outside Lahore?",
+      "Outside Lahore location?",
+      "Any branch outside Lahore?",
+      "Islamabad branch address?",
+      "Islamabad branch kahan hai",
+      "اسلام آباد برانچ کہاں ہے؟"
+    ],
+    "tags": ["address", "islamabad", "beverly", "اسلام آباد"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Customer FAQ Q16 (address supplied by website notes) · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.location.hospital",
+    "question": "Where is the International Eye Hospital location?",
+    "answer": "International Eye Hospital is at Plot 109, Block C2, Gulberg III, Lahore 54660. This is a hospital location, not a confirmed retail shop.",
+    "aliases": [
+      "International Eye Hospital address?",
+      "Eye Hospital location?"
+    ],
+    "tags": ["address", "hospital"],
+    "category": "Branch locations",
+    "branch": "",
+    "source": "Website-listed service location · https://shopoptica.com/pages/store-location · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  },
+  {
+    "key": "optica.support",
+    "question": "How can I contact you?",
+    "answer": "WhatsApp: +92 42 35694666. Email: info@shopoptica.com. Website: https://shopoptica.com/",
+    "aliases": [
+      "How do I contact you?",
+      "What is your WhatsApp number?",
+      "What is your email?",
+      "What is your website?",
+      "contact number?",
+      "aap se rabta kaise karun",
+      "رابطہ کیسے کریں؟"
+    ],
+    "tags": ["contact", "whatsapp", "email", "website", "rabta"],
+    "category": "Contact details",
+    "branch": "",
+    "source": "Published contact reference · https://shopoptica.com/pages/contact · https://docs.google.com/document/d/1RqHid2_Lj8N95yuk0sAcgJE1DvQlUGMmIfkw5M_HeAQ"
+  }
+]

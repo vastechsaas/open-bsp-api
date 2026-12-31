@@ -96,7 +96,7 @@ values
     null,
     'Chatbot Runtime A',
     true,
-    '{"mode":"active"}'
+    '{"mode":"active","kind":"chatbot_runtime"}'
   ),
   (
     '34000000-0000-4000-8000-000000000102',
@@ -104,7 +104,7 @@ values
     null,
     'Chatbot Runtime B',
     true,
-    '{"mode":"active"}'
+    '{"mode":"active","kind":"chatbot_runtime"}'
   );
 
 insert into public.organizations_addresses (

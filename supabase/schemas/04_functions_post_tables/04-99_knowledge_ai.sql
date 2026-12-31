@@ -144,20 +144,26 @@ $$;
 
 -- Return a bounded candidate set, never expose draft selection to the live runtime.
 create function public.match_knowledge(
-  p_organization_id uuid, p_question text, p_drafts boolean default false
+  p_organization_id uuid, p_question text, p_drafts boolean default false,p_agent_id uuid default null
 ) returns table(entry_id uuid,version integer,question text,answer text,branch text,
   source text,exact_match boolean,score integer)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   normalized text := btrim(regexp_replace(lower(left(p_question,1000)), '[[:space:][:punct:]،؟]+', ' ', 'g'));
   terms text[];
+  selection public.knowledge_agent_sources;
 begin
   if auth.role()='service_role' then
-    if not public.organization_feature_enabled(p_organization_id,'ai') or p_drafts or not public.is_organization_active(p_organization_id) then
+    if not public.organization_feature_enabled(p_organization_id,'ai') or p_drafts or p_agent_id is null or not public.is_organization_active(p_organization_id) then
       raise insufficient_privilege;
     end if;
   else
     perform public.require_knowledge_admin(p_organization_id);
+  end if;
+  if p_agent_id is not null then
+    perform public.require_knowledge_agent(p_organization_id,p_agent_id);
+    select * into selection from public.knowledge_agent_sources s
+      where s.organization_id=p_organization_id and s.agent_id=p_agent_id;
   end if;
   terms := tsvector_to_array(to_tsvector('pg_catalog.simple',normalized));
   return query
@@ -165,6 +171,10 @@ begin
     select r.* from public.knowledge_entries e join public.knowledge_entry_revisions r
       on r.entry_id=e.id and r.version=case when p_drafts then e.version else e.published_version end
     where e.organization_id=p_organization_id and not e.disabled
+      and (coalesce(selection.mode,'all')='all' or e.id=any(selection.entry_ids)
+        or exists(select 1 from public.knowledge_document_answers a
+          join public.knowledge_document_versions v on v.id=a.version_id
+          where a.entry_id=e.id and v.document_id=any(selection.document_ids)))
       and not exists(select 1 from public.knowledge_document_answers l
         join public.knowledge_document_versions v on v.id=l.version_id
         join public.knowledge_documents d on d.id=v.document_id
@@ -194,5 +204,5 @@ grant execute on function public.change_knowledge_entry(uuid,text,integer,uuid,j
 revoke execute on function public.list_knowledge_page(uuid,integer,integer,text,text,text,text) from public,anon;
 grant execute on function public.list_knowledge_page(uuid,integer,integer,text,text,text,text) to authenticated;
 
-revoke execute on function public.match_knowledge(uuid,text,boolean) from public,anon;
-grant execute on function public.match_knowledge(uuid,text,boolean) to authenticated,service_role;
+revoke execute on function public.match_knowledge(uuid,text,boolean,uuid) from public,anon;
+grant execute on function public.match_knowledge(uuid,text,boolean,uuid) to authenticated,service_role;

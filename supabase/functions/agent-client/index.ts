@@ -537,6 +537,8 @@ Deno.serve(async (req) => {
         binding.data,
         question,
         prior,
+        false,
+        agent.id,
       );
       context.agent = {
         ...agent,
