@@ -126,7 +126,7 @@ export async function handle(req: Request) {
         ms: Math.round(performance.now() - started),
       });
     }
-    const { hits, reason, instructions } = await knowledgeContext(
+    const { hits, reason, instructions, policyAnswer } = await knowledgeContext(
       caller,
       input.org,
       behavior,
@@ -138,7 +138,9 @@ export async function handle(req: Request) {
     const evidence = hits.map((
       { entry_id, version, question, source, branch },
     ) => ({ entry_id, version, question, source, branch }));
-    const result = input.generate
+    const result = policyAnswer
+      ? { answer: policyAnswer }
+      : input.generate
       ? await generatePreview(
         service,
         row,

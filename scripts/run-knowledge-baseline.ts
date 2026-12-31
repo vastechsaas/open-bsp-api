@@ -1,15 +1,16 @@
 // Lookup only: no provider requests, message rows, activation or webhook calls.
 import {
   behaviorSchema,
+  knowledgeContext,
+  knowledgeLookupPlan,
   responseLanguage,
-  selectEvidence,
 } from "../supabase/functions/knowledge-ai/context.ts";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const staging = Deno.args.includes("--staging");
-const scoped = !staging || Deno.args.includes("--scoped");
+const scoped = true;
 const project = "acifbsuxmpdtlhbsvhlj";
 const org = staging
   ? "e9e2f0d9-6ee9-437c-bc54-342d2b18b1a4"
@@ -40,19 +41,25 @@ const quote = (value: string) => "'" + value.replaceAll("'", "''") + "'";
 const claims = `perform set_config('request.jwt.claims',${
   quote(JSON.stringify({ sub: owner, role: "authenticated" }))
 },true);`;
+const planned = cases.map((item) => ({
+  ...item,
+  queries: knowledgeLookupPlan(item.question, item.prior ?? []).queries,
+}));
 const lookup =
-  `select coalesce(jsonb_agg(jsonb_build_object('case_index',c.i,'hits',coalesce((
+  `select coalesce(jsonb_agg(jsonb_build_object('case_index',c.i,'lookups',coalesce((
+ select jsonb_object_agg(q.value,coalesce((
  select jsonb_agg(to_jsonb(h)||jsonb_build_object('source_key',coalesce(
    (select f->>'key' from jsonb_array_elements(${
     quote(JSON.stringify(facts))
   }::jsonb) f where f->>'question'=h.question limit 1),e.source_key)))
- from public.match_knowledge('${org}',c.value->>'question',false${
+ from public.match_knowledge('${org}',q.value,false${
     scoped ? `, '${agent}'` : ""
   }) h
  join public.knowledge_entries e on e.id=h.entry_id and e.organization_id='${org}'
- ),'[]'::jsonb)) order by c.i),'[]'::jsonb) as cases
+ ),'[]'::jsonb)) from jsonb_array_elements_text(c.value->'queries') q
+ ),'{}'::jsonb)) order by c.i),'[]'::jsonb) as cases
  from jsonb_array_elements(${
-    quote(JSON.stringify(cases))
+    quote(JSON.stringify(planned))
   }::jsonb) with ordinality c(value,i);`;
 let output: string;
 if (staging) {
@@ -138,8 +145,19 @@ rollback;`;
 const retrieved = JSON.parse(output) as Array<
   {
     case_index: number;
-    hits: Array<
-      Parameters<typeof selectEvidence>[0][number] & { source_key: string }
+    lookups: Record<
+      string,
+      Array<{
+        entry_id: string;
+        version: number;
+        question: string;
+        answer: string;
+        branch: string;
+        source: string;
+        exact_match: boolean;
+        score: number;
+        source_key: string;
+      }>
     >;
   }
 >;
@@ -157,20 +175,45 @@ const behavior = behaviorSchema.parse({
   languages: ["English", "Urdu", "Roman Urdu"],
   default_language: "English",
 });
-const results = cases.map((item, i) => {
-  const evidence = selectEvidence(
-    retrieved[i].hits,
+const results = await Promise.all(cases.map(async (item, i) => {
+  const queries: string[] = [];
+  const client = {
+    rpc: (name: string, args: Record<string, unknown>) => {
+      if (
+        name !== "match_knowledge" || args.p_organization_id !== org ||
+        args.p_drafts !== false || args.p_agent_id !== agent
+      ) {
+        throw Error("Unexpected baseline RPC scope");
+      }
+      const query = String(args.p_question);
+      const lookups = retrieved[i].lookups;
+      if (!Object.hasOwn(lookups, query)) {
+        throw Error("Unplanned baseline query");
+      }
+      queries.push(query);
+      return { throwOnError: () => ({ data: lookups[query] }) };
+    },
+  } as unknown as Parameters<typeof knowledgeContext>[0];
+  const evidence = await knowledgeContext(
+    client,
+    org,
+    behavior,
     item.question,
     item.prior ?? [],
+    false,
+    agent,
   );
-  const actual =
-    (evidence.hits[0] as typeof retrieved[number]["hits"][number] | undefined)
-      ?.source_key ?? null;
+  const actual = (evidence.hits[0] as
+    | typeof retrieved[number]["lookups"][string][number]
+    | undefined)
+    ?.source_key ?? null;
   const language = responseLanguage(item.question, behavior);
   return {
     ...item,
     actual,
     reason: evidence.reason,
+    queries,
+    policy_answer: evidence.policyAnswer ?? null,
     language_actual: language,
     pass: actual === item.expected &&
       (!item.language || item.language === language),
@@ -179,10 +222,11 @@ const results = cases.map((item, i) => {
       version: h.version,
     })),
   };
-});
+}));
 const report = {
   environment: staging ? project : "local-transaction-rolled-back",
   scoped,
+  pipeline: "knowledgeContext (real scoped DB candidates, no provider)",
   at: new Date().toISOString(),
   total: results.length,
   passed: results.filter((r) => r.pass).length,
@@ -217,3 +261,4 @@ console.log(JSON.stringify(
   null,
   2,
 ));
+if (Deno.args.includes("--assert") && report.failed) Deno.exit(1);
