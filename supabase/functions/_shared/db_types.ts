@@ -6234,6 +6234,23 @@ export type Database = {
         Args: { p_quick_reply_id: string }
         Returns: string
       }
+      developer_api_enabled: {
+        Args: { p_organization_id: string }
+        Returns: boolean
+      }
+      developer_api_usage: {
+        Args: { p_organization_id: string }
+        Returns: {
+          available: number
+          daily_cap: number
+          daily_used: number
+          integrations: number
+          monthly_cap: number
+          monthly_used: number
+          reserved: number
+          zone: string
+        }[]
+      }
       disconnect_whatsapp_web_account: {
         Args: { p_address: string; p_organization_id: string }
         Returns: Json
@@ -7001,6 +7018,21 @@ export type Database = {
           status: string
           total_count: number
           updated_at: string
+        }[]
+      }
+      list_developer_messages_page: {
+        Args: {
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+        }
+        Returns: {
+          created_at: string
+          integration: string
+          request_id: string
+          status: string
+          total_count: number
         }[]
       }
       list_integrations_page: {
