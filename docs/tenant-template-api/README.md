@@ -1,8 +1,8 @@
 # Tenant template API — [Trello 109](https://trello.com/c/9JkyhVx9)
 
-**Phase 0: proposed contract, offline examples only.** No deployed endpoints,
-provider selection, real phone numbers, or changes to Supabase sign-in. The
-fixture values below are intentionally unusable outside the tests.
+**Database foundation and offline examples.** No deployed endpoints, provider
+selection, real phone numbers, or changes to Supabase sign-in. The fixture
+values below are intentionally unusable outside the tests.
 
 ## Merchant journey
 
@@ -68,10 +68,33 @@ invalidate all outstanding tokens of the affected client on revocation. Never
 log credentials or message bodies. Do not reuse MCP key authentication; its
 rejected-key logging needs separate remediation.
 
+## Database boundary
+
+The six new tables deny direct browser and service-role access. No tenant is
+enabled by default. Only the trusted backend can call `api_reserve_template` and
+`api_request_status`. A future gateway must verify tokens and supply the issuer,
+client ID and scopes, resolve template IDs, validate template variables and
+verify consent and opt-outs. Never copy `p_consent_verified` from the caller.
+SQL checks authorization and payload shape, not JWT signatures or proof of
+consent.
+
+One organization lock serializes admission across its integrations. A retry of
+the same event by its original client returns the same request. API-only daily
+and monthly caps count admitted requests in the configured timezone. Zero caps
+or insufficient credits block new reservations. These are not campaign limits or
+rate throttles.
+
+One request reserves one test unit. Ledger entries update balances; at most one
+release or settlement is allowed per reservation. There is no automatic charge,
+public top-up or worker. Before dispatch, recheck the client, consent, template
+and sender. To pause, disable admission and hold jobs; retain the ledger and
+history.
+
 ## Run from the backend root
 
 ```sh
 deno test --no-config --no-lock tests/tenant-template-api/
+npm run db:test -- supabase/tests/tenant_template_api.sql
 ```
 
 The [contract tests](../../tests/tenant-template-api/contract_test.ts) use
@@ -85,7 +108,7 @@ project `acifbsuxmpdtlhbsvhlj` with real signature, assertion replay, rotation,
 tenant suspension, concurrent SQL retries, credit limits, queue failure and
 signed webhook tests. Verify human login separately. No production or PSDF
 routing. Confirm pricing, exhaustion policy, traffic limits and retention before
-building the ledger. No provider installation without approval.
+enabling billing. No provider installation without approval.
 
 References:
 [Client credentials](https://www.rfc-editor.org/rfc/rfc6749#section-4.4),

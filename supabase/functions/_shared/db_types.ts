@@ -688,6 +688,119 @@ export type Database = {
           },
         ]
       }
+      api_clients: {
+        Row: {
+          client_id: string
+          id: string
+          issuer: string
+          organization_id: string
+          scopes: string[]
+          status: string
+        }
+        Insert: {
+          client_id: string
+          id?: string
+          issuer: string
+          organization_id: string
+          scopes?: string[]
+          status?: string
+        }
+        Update: {
+          client_id?: string
+          id?: string
+          issuer?: string
+          organization_id?: string
+          scopes?: string[]
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_clients_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_credit_ledger: {
+        Row: {
+          amount: number
+          created_at: string
+          entry_type: string
+          id: string
+          organization_id: string
+          request_id: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          entry_type: string
+          id?: string
+          organization_id: string
+          request_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          entry_type?: string
+          id?: string
+          organization_id?: string
+          request_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_credit_ledger_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "api_limits"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "api_credit_ledger_organization_id_request_id_fkey"
+            columns: ["organization_id", "request_id"]
+            isOneToOne: false
+            referencedRelation: "api_requests"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      api_grants: {
+        Row: {
+          api_client_id: string
+          organization_id: string
+          sender_address: string
+          template_id: string
+        }
+        Insert: {
+          api_client_id: string
+          organization_id: string
+          sender_address: string
+          template_id: string
+        }
+        Update: {
+          api_client_id?: string
+          organization_id?: string
+          sender_address?: string
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_grants_organization_id_api_client_id_fkey"
+            columns: ["organization_id", "api_client_id"]
+            isOneToOne: false
+            referencedRelation: "api_clients"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "api_grants_organization_id_template_id_sender_address_fkey"
+            columns: ["organization_id", "template_id", "sender_address"]
+            isOneToOne: false
+            referencedRelation: "message_templates"
+            referencedColumns: ["organization_id", "id", "organization_address"]
+          },
+        ]
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -719,6 +832,130 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "api_keys_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_limits: {
+        Row: {
+          accounting_timezone: string
+          available_credits: number
+          daily_cap: number
+          enabled: boolean
+          monthly_cap: number
+          organization_id: string
+          reserved_credits: number
+        }
+        Insert: {
+          accounting_timezone?: string
+          available_credits?: number
+          daily_cap?: number
+          enabled?: boolean
+          monthly_cap?: number
+          organization_id: string
+          reserved_credits?: number
+        }
+        Update: {
+          accounting_timezone?: string
+          available_credits?: number
+          daily_cap?: number
+          enabled?: boolean
+          monthly_cap?: number
+          organization_id?: string
+          reserved_credits?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_limits_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_outbox: {
+        Row: {
+          created_at: string
+          organization_id: string
+          request_id: string
+          state: string
+        }
+        Insert: {
+          created_at?: string
+          organization_id: string
+          request_id: string
+          state?: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          request_id?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_outbox_organization_id_request_id_fkey"
+            columns: ["organization_id", "request_id"]
+            isOneToOne: false
+            referencedRelation: "api_requests"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      api_requests: {
+        Row: {
+          api_client_id: string
+          created_at: string
+          event_id: string
+          id: string
+          language: string
+          organization_id: string
+          recipient: string
+          sender_address: string
+          status: string
+          template_id: string
+          variables: Json
+        }
+        Insert: {
+          api_client_id: string
+          created_at?: string
+          event_id: string
+          id?: string
+          language: string
+          organization_id: string
+          recipient: string
+          sender_address: string
+          status?: string
+          template_id: string
+          variables: Json
+        }
+        Update: {
+          api_client_id?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          language?: string
+          organization_id?: string
+          recipient?: string
+          sender_address?: string
+          status?: string
+          template_id?: string
+          variables?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_requests_organization_id_api_client_id_fkey"
+            columns: ["organization_id", "api_client_id"]
+            isOneToOne: false
+            referencedRelation: "api_clients"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "api_requests_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -5153,6 +5390,30 @@ export type Database = {
       ai_feature_authorization: {
         Args: { p_organization_id: string }
         Returns: number
+      }
+      api_request_status: {
+        Args: {
+          p_client_id: string
+          p_issuer: string
+          p_scopes: string[]
+          p_tracking_id: string
+        }
+        Returns: Json
+      }
+      api_reserve_template: {
+        Args: {
+          p_client_id: string
+          p_consent_verified: boolean
+          p_event_id: string
+          p_issuer: string
+          p_language: string
+          p_recipient: string
+          p_scopes: string[]
+          p_sender: string
+          p_template_id: string
+          p_variables: Json
+        }
+        Returns: Json
       }
       apply_campaign_receipt: {
         Args: { p_receipt_id: number }
