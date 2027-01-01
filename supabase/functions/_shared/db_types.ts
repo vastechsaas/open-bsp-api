@@ -688,6 +688,39 @@ export type Database = {
           },
         ]
       }
+      api_admin_events: {
+        Row: {
+          action: string
+          actor_id: string
+          after_state: Json
+          before_state: Json
+          occurred_at: string
+          organization_id: string
+          reason: string
+          request_id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          after_state: Json
+          before_state: Json
+          occurred_at?: string
+          organization_id: string
+          reason: string
+          request_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          after_state?: Json
+          before_state?: Json
+          occurred_at?: string
+          organization_id?: string
+          reason?: string
+          request_id?: string
+        }
+        Relationships: []
+      }
       api_clients: {
         Row: {
           client_id: string
@@ -848,6 +881,7 @@ export type Database = {
           monthly_cap: number
           organization_id: string
           reserved_credits: number
+          revision: string | null
         }
         Insert: {
           accounting_timezone?: string
@@ -857,6 +891,7 @@ export type Database = {
           monthly_cap?: number
           organization_id: string
           reserved_credits?: number
+          revision?: string | null
         }
         Update: {
           accounting_timezone?: string
@@ -866,6 +901,7 @@ export type Database = {
           monthly_cap?: number
           organization_id?: string
           reserved_credits?: number
+          revision?: string | null
         }
         Relationships: [
           {
@@ -7082,6 +7118,28 @@ export type Database = {
           total_count: number
         }[]
       }
+      list_platform_api_page: {
+        Args: {
+          p_organization_id?: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+        }
+        Returns: {
+          accounting_timezone: string
+          available_credits: number
+          daily_cap: number
+          daily_used: number
+          enabled: boolean
+          monthly_cap: number
+          monthly_used: number
+          organization_id: string
+          organization_name: string
+          reserved_credits: number
+          revision: string
+          total_count: number
+        }[]
+      }
       list_platform_campaign_report_rows: {
         Args: {
           p_month: string
@@ -7661,6 +7719,21 @@ export type Database = {
       persist_whatsapp_attachment_messages: {
         Args: { p_messages: Json }
         Returns: number
+      }
+      platform_api_change: {
+        Args: {
+          p_action: string
+          p_amount?: number
+          p_daily?: number
+          p_enabled?: boolean
+          p_monthly?: number
+          p_organization_id: string
+          p_reason: string
+          p_request_id: string
+          p_revision?: string
+          p_timezone?: string
+        }
+        Returns: undefined
       }
       platform_onboarding_command: {
         Args: { p_actor: string; p_command: string; p_payload: Json }
