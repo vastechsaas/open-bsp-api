@@ -721,6 +721,27 @@ export type Database = {
         }
         Relationships: []
       }
+      api_auth_windows: {
+        Row: {
+          attempts: number
+          bucket: string
+          successes: number
+          window_start: string
+        }
+        Insert: {
+          attempts: number
+          bucket: string
+          successes?: number
+          window_start: string
+        }
+        Update: {
+          attempts?: number
+          bucket?: string
+          successes?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
       api_clients: {
         Row: {
           admin_hold: boolean
@@ -1066,6 +1087,29 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_secret_hashes: {
+        Row: {
+          client: string
+          digest: string
+        }
+        Insert: {
+          client: string
+          digest: string
+        }
+        Update: {
+          client?: string
+          digest?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_secret_hashes_client_fkey"
+            columns: ["client"]
+            isOneToOne: true
+            referencedRelation: "api_clients"
             referencedColumns: ["id"]
           },
         ]
@@ -6830,6 +6874,15 @@ export type Database = {
         Args: { p_export_id: string }
         Returns: string
       }
+      issue_integration_secret: {
+        Args: {
+          p_client?: string
+          p_name?: string
+          p_org: string
+          p_revision?: string
+        }
+        Returns: Json
+      }
       knowledge_document_orphans: { Args: never; Returns: string[] }
       knowledge_document_worker: {
         Args: {
@@ -8279,6 +8332,15 @@ export type Database = {
       start_campaign: {
         Args: { p_campaign_id: string; p_organization_id: string }
         Returns: number
+      }
+      template_token_guard: {
+        Args: {
+          p_client: string
+          p_digest?: string
+          p_ip_hash: string
+          p_version?: string
+        }
+        Returns: Json
       }
       transfer_conversation_to_queue_with_private_note: {
         Args: {

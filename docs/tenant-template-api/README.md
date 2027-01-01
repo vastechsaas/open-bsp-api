@@ -1,8 +1,27 @@
 # Tenant template API — [Trello 109](https://trello.com/c/9JkyhVx9)
 
-**Database foundation and offline examples.** No deployed endpoints, provider
-selection, real phone numbers, or changes to Supabase sign-in. The fixture
-values below are intentionally unusable outside the tests.
+## Current staging contract (supersedes the external OAuth proposal below)
+
+Only confidential backends. Enable the organization's API and create a client
+secret in Template API integrations. Store the one-time value in a secret manager.
+Never put credentials in URLs, logs, frontend code or WhatsApp messages.
+
+Base: https://acifbsuxmpdtlhbsvhlj.supabase.co/functions/v1/template-auth
+
+- POST /token, application/x-www-form-urlencoded: grant_type=client_credentials,
+  client_id and client_secret. Returns access_token, token_type Bearer, scope
+  templates:send and expires_in 300. Cache until shortly before expiry. No refresh token.
+- POST /verify with Authorization: Bearer <token> checks the current client and
+  organization revisions. No sending. 401 means invalid credentials or token;
+  429 means wait for Retry-After. Current token issuance limits: 20 attempts/client
+  and 120 per forwarded IP per minute. Verify proxy header trust before production.
+- Dedicated TEMPLATE_API_JWT_KEY (32 random bytes encoded as lowercase hex).
+  Do not reuse Supabase Auth keys. Deploy only template-auth with gateway JWT
+  verification disabled: the function does its own authentication.
+- Rotating a secret activates the client and invalidates prior tokens. Suspension
+  blocks both endpoints. No production rollout, template grants or dispatch here.
+
+## Deferred external-provider proposal and offline fixtures
 
 ## Merchant journey
 

@@ -24,7 +24,7 @@ begin
     order by c.display_name,c.id limit n offset (greatest(1,p_page)::bigint-1)*n
    )
    select jsonb_build_object('id',c.id,'name',coalesce(c.display_name,c.client_id),'client',c.client_id,
-   'status',c.status,'hold',c.admin_hold,'revision',c.revision,'key',k.id,'requests',u.used,'last',u.last_used,
+   'secret',c.issuer='https://template-api.internal','status',c.status,'hold',c.admin_hold,'revision',c.revision,'key',k.id,'requests',u.used,'last',u.last_used,
    'enabled',coalesce(l.enabled,false),'admin',public.is_platform_admin()),c.total from page c
    left join public.api_registration_keys k on k.client=c.id and k.retired_at is null
    left join public.api_limits l on l.organization_id=c.organization_id
@@ -52,6 +52,7 @@ begin
   select * into c from public.api_clients where organization_id=p_org and id=p_client for update;
   if not found or c.revision is distinct from p_revision or c.status='revoked' then raise exception 'unavailable'; end if;
   if not admin and (c.admin_hold or p_action='release_hold') then raise insufficient_privilege; end if;
+  if p_action='rotate' and c.issuer='https://template-api.internal' then raise exception 'wrong_method'; end if;
   if p_action is null or p_action not in ('rotate','suspend','revoke','release_hold') then raise exception 'invalid action'; end if;
   if p_action='release_hold' and not c.admin_hold then raise exception 'no hold'; end if;
  end if;
