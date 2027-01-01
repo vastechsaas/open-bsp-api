@@ -723,26 +723,35 @@ export type Database = {
       }
       api_clients: {
         Row: {
+          admin_hold: boolean
           client_id: string
+          display_name: string | null
           id: string
           issuer: string
           organization_id: string
+          revision: string
           scopes: string[]
           status: string
         }
         Insert: {
+          admin_hold?: boolean
           client_id: string
+          display_name?: string | null
           id?: string
           issuer: string
           organization_id: string
+          revision?: string
           scopes?: string[]
           status?: string
         }
         Update: {
+          admin_hold?: boolean
           client_id?: string
+          display_name?: string | null
           id?: string
           issuer?: string
           organization_id?: string
+          revision?: string
           scopes?: string[]
           status?: string
         }
@@ -833,6 +842,36 @@ export type Database = {
             referencedColumns: ["organization_id", "id", "organization_address"]
           },
         ]
+      }
+      api_integration_events: {
+        Row: {
+          action: string
+          actor: string
+          client: string
+          id: string
+          key_id: string | null
+          occurred_at: string
+          organization_id: string
+        }
+        Insert: {
+          action: string
+          actor: string
+          client: string
+          id?: string
+          key_id?: string | null
+          occurred_at?: string
+          organization_id: string
+        }
+        Update: {
+          action?: string
+          actor?: string
+          client?: string
+          id?: string
+          key_id?: string | null
+          occurred_at?: string
+          organization_id?: string
+        }
+        Relationships: []
       }
       api_keys: {
         Row: {
@@ -938,6 +977,38 @@ export type Database = {
             columns: ["organization_id", "request_id"]
             isOneToOne: false
             referencedRelation: "api_requests"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      api_registration_keys: {
+        Row: {
+          client: string
+          id: string
+          modulus: string
+          organization_id: string
+          retired_at: string | null
+        }
+        Insert: {
+          client: string
+          id?: string
+          modulus: string
+          organization_id: string
+          retired_at?: string | null
+        }
+        Update: {
+          client?: string
+          id?: string
+          modulus?: string
+          organization_id?: string
+          retired_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_registration_keys_organization_id_client_fkey"
+            columns: ["organization_id", "client"]
+            isOneToOne: false
+            referencedRelation: "api_clients"
             referencedColumns: ["organization_id", "id"]
           },
         ]
@@ -5427,6 +5498,7 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: number
       }
+      api_manager: { Args: { p_org: string }; Returns: boolean }
       api_request_status: {
         Args: {
           p_client_id: string
@@ -6878,6 +6950,19 @@ export type Database = {
           updated_at: string
         }[]
       }
+      list_integrations_page: {
+        Args: {
+          p_client?: string
+          p_organization_id: string
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+        }
+        Returns: {
+          item: Json
+          total_count: number
+        }[]
+      }
       list_knowledge_document_answers_page: {
         Args: {
           p_branch?: string
@@ -7551,6 +7636,17 @@ export type Database = {
       lock_organization_team: {
         Args: { p_organization_id: string }
         Returns: undefined
+      }
+      manage_integration: {
+        Args: {
+          p_action: string
+          p_client?: string
+          p_modulus?: string
+          p_name?: string
+          p_org: string
+          p_revision?: string
+        }
+        Returns: string
       }
       manage_knowledge_document: {
         Args: {
