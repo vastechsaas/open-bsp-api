@@ -566,6 +566,39 @@ async function processMessage(request: Request): Promise<Response> {
   const uniqueOrgAddresses = collectOrgAddresses(payload);
   const orgAddressMap = await buildOrgAddressMap(client, uniqueOrgAddresses);
   const ingestReceipt = async (receipt: Receipt) => {
+    const tag = receipt.p_correlation;
+    const apiId = tag?.startsWith("devapi:") ? tag.slice(7) : undefined;
+    if (
+      apiId !== undefined ||
+      (!tag && Deno.env.get("TEMPLATE_DISPATCH_ENABLED") === "true")
+    ) {
+      if (apiId !== undefined && !z.string().uuid().safeParse(apiId).success) {
+        return true;
+      }
+      const args = {
+        p_org: receipt.p_organization_id,
+        p_sender: receipt.p_organization_address,
+        p_mid: receipt.p_external_id,
+        p_status: receipt.p_receipt_type,
+      };
+      const { data: result } = await (apiId
+        ? client.rpc("api_receive_status", { ...args, p_id: apiId })
+        : client.rpc("api_delivery_receipt", {
+          p_org: args.p_org,
+          p_sender: args.p_sender,
+          p_provider_id: args.p_mid,
+          p_status: args.p_status,
+        })).throwOnError();
+      if (result === "conflict" || (apiId && result === "not_found")) {
+        log.warn("Developer API receipt requires review", {
+          tracking_id: apiId,
+          result,
+        });
+      }
+      if (apiId || result !== "not_found") {
+        return true;
+      }
+    }
     const { data } = await client.rpc("ingest_campaign_receipt", receipt)
       .throwOnError();
     return data === true;

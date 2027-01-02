@@ -3,23 +3,27 @@
 ## Current staging contract (supersedes the external OAuth proposal below)
 
 Only confidential backends. Enable the organization's API and create a client
-secret in Template API integrations. Store the one-time value in a secret manager.
-Never put credentials in URLs, logs, frontend code or WhatsApp messages.
+secret in Template API integrations. Store the one-time value in a secret
+manager. Never put credentials in URLs, logs, frontend code or WhatsApp
+messages.
 
 Base: https://acifbsuxmpdtlhbsvhlj.supabase.co/functions/v1/template-auth
 
 - POST /token, application/x-www-form-urlencoded: grant_type=client_credentials,
   client_id and client_secret. Returns access_token, token_type Bearer, scope
-  templates:send and expires_in 300. Cache until shortly before expiry. No refresh token.
+  templates:send and expires_in 300. Cache until shortly before expiry. No
+  refresh token.
 - POST /verify with Authorization: Bearer <token> checks the current client and
   organization revisions. No sending. 401 means invalid credentials or token;
-  429 means wait for Retry-After. Current token issuance limits: 20 attempts/client
-  and 120 per forwarded IP per minute. Verify proxy header trust before production.
-- Dedicated TEMPLATE_API_JWT_KEY (32 random bytes encoded as lowercase hex).
-  Do not reuse Supabase Auth keys. Deploy only template-auth with gateway JWT
+  429 means wait for Retry-After. Current token issuance limits: 20
+  attempts/client and 120 per forwarded IP per minute. Verify proxy header trust
+  before production.
+- Dedicated TEMPLATE_API_JWT_KEY (32 random bytes encoded as lowercase hex). Do
+  not reuse Supabase Auth keys. Deploy only template-auth with gateway JWT
   verification disabled: the function does its own authentication.
-- Rotating a secret activates the client and invalidates prior tokens. Suspension
-  blocks both endpoints. No production rollout, template grants or dispatch here.
+- Rotating a secret activates the client and invalidates prior tokens.
+  Suspension blocks both endpoints. No production rollout, template grants or
+  dispatch here.
 
 ## Deferred external-provider proposal and offline fixtures
 
@@ -103,11 +107,68 @@ and monthly caps count admitted requests in the configured timezone. Zero caps
 or insufficient credits block new reservations. These are not campaign limits or
 rate throttles.
 
-One request reserves one test unit. Ledger entries update balances; at most one
-release or settlement is allowed per reservation. There is no automatic charge,
-public top-up or worker. Before dispatch, recheck the client, consent, template
-and sender. To pause, disable admission and hold jobs; retain the ledger and
-history.
+### Credit lifecycle (Option B)
+
+Admission reserves one unit atomically with the outbox insert. Available credits
+decrease immediately, but this is not yet a charge. These service-only
+operations are for the worker and verified webhook handler, not merchants:
+
+| Evidence                               | Operation                               | Balance effect                             |
+| -------------------------------------- | --------------------------------------- | ------------------------------------------ |
+| Timeout or ambiguous send              | api_dispatch_result: uncertain          | Keep reserved; reconcile before any resend |
+| Provider acceptance with message ID    | api_dispatch_result: accepted           | Keep reserved                              |
+| Definitive rejection before acceptance | api_dispatch_result: rejected           | Release once                               |
+| Provider sent                          | api_delivery_receipt: sent              | Keep reserved                              |
+| Verified delivery or read              | api_delivery_receipt: delivered or read | Consume reservation once                   |
+| Verified failure                       | api_delivery_receipt: failed            | Release once                               |
+
+Never infer failure from a missing receipt. The first terminal result wins.
+Review conflicts; do not auto-refund or re-charge. Match verified receipts by
+organization, sender and bound provider ID. Retain unmatched events for
+reconciliation if the receipt arrived before ID binding. Never treat broker
+acknowledgement as delivery. Daily/monthly admission counts are separate from
+credits; refunds do not reset those counts.
+
+### Staging dispatch (off by default)
+
+POST /functions/v1/template-dispatch/messages with the five-minute Bearer JWT
+and application/json. Example (fictional IDs, not a live send):
+
+```json
+{
+  "event_id": "order-101",
+  "sender": "109000001",
+  "template_id": "10900000-0000-4000-8000-000000000001",
+  "language": "en",
+  "recipient": "+12025550101",
+  "variables": { "1": "101" }
+}
+```
+
+Use the WhatsApp phone number ID and local approved template UUID. Only numbered
+body parameters and optional static footer are supported. A 202 returns
+tracking_id and status, not proof of delivery. Retry with unchanged event_id and
+body. Never pass consent or organization in this request.
+
+Trusted backend only: api_record_consent stores the latest decision for the
+organization, sender, template and recipient with evidence reference and UTC
+observation time. Denial wins ties. Connect a verified source before enabling;
+no implied opt-in. Withdraw for every affected template on a global opt-out.
+Admission and claim both check permission. Changed templates or revoked access
+before claim cancel the job and release its credit.
+
+Deploy both migrations, whatsapp-webhook and template-dispatch (only the latter
+uses its own gateway authentication via --no-verify-jwt). Use a dedicated random
+64-character lowercase hex TEMPLATE_DISPATCH_WORKER_KEY on Edge and worker. Set
+TEMPLATE_AMQP_URL only in the staging worker secret store (amqps). Run npm ci
+and npm start in services/template-dispatch-worker under supervision.
+TEMPLATE_DISPATCH_ENABLED must be true on Edge to admit, lease and consume.
+Leave off until consent, authorized test sender, broker access and recipient are
+confirmed. Pause the worker and switch off dispatch to stop new work; tagged
+receipts still settle. No automatic resend after claim: review uncertain
+requests including worker crashes. Monitor pending lease age, uncertain holds,
+conflicts and broker alarms. A missing callback tag requires a bound provider
+ID; review missing receipts manually.
 
 ## Run from the backend root
 

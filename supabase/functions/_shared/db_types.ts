@@ -976,18 +976,21 @@ export type Database = {
       api_outbox: {
         Row: {
           created_at: string
+          lease_until: string | null
           organization_id: string
           request_id: string
           state: string
         }
         Insert: {
           created_at?: string
+          lease_until?: string | null
           organization_id: string
           request_id: string
           state?: string
         }
         Update: {
           created_at?: string
+          lease_until?: string | null
           organization_id?: string
           request_id?: string
           state?: string
@@ -998,6 +1001,51 @@ export type Database = {
             columns: ["organization_id", "request_id"]
             isOneToOne: false
             referencedRelation: "api_requests"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      api_recipient_consent: {
+        Row: {
+          allowed: boolean
+          evidence_ref: string
+          observed_at: string
+          organization_id: string
+          recipient: string
+          sender_address: string
+          template_id: string
+        }
+        Insert: {
+          allowed: boolean
+          evidence_ref: string
+          observed_at: string
+          organization_id: string
+          recipient: string
+          sender_address: string
+          template_id: string
+        }
+        Update: {
+          allowed?: boolean
+          evidence_ref?: string
+          observed_at?: string
+          organization_id?: string
+          recipient?: string
+          sender_address?: string
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_recipient_consent_organization_id_sender_address_fkey"
+            columns: ["organization_id", "sender_address"]
+            isOneToOne: false
+            referencedRelation: "organizations_addresses"
+            referencedColumns: ["organization_id", "address"]
+          },
+          {
+            foreignKeyName: "api_recipient_consent_organization_id_template_id_fkey"
+            columns: ["organization_id", "template_id"]
+            isOneToOne: false
+            referencedRelation: "message_templates"
             referencedColumns: ["organization_id", "id"]
           },
         ]
@@ -1042,10 +1090,12 @@ export type Database = {
           id: string
           language: string
           organization_id: string
+          provider_message_id: string | null
           recipient: string
           sender_address: string
           status: string
           template_id: string
+          template_snapshot: Json | null
           variables: Json
         }
         Insert: {
@@ -1055,10 +1105,12 @@ export type Database = {
           id?: string
           language: string
           organization_id: string
+          provider_message_id?: string | null
           recipient: string
           sender_address: string
           status?: string
           template_id: string
+          template_snapshot?: Json | null
           variables: Json
         }
         Update: {
@@ -1068,10 +1120,12 @@ export type Database = {
           id?: string
           language?: string
           organization_id?: string
+          provider_message_id?: string | null
           recipient?: string
           sender_address?: string
           status?: string
           template_id?: string
+          template_snapshot?: Json | null
           variables?: Json
         }
         Relationships: [
@@ -5542,7 +5596,50 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: number
       }
+      api_claim_dispatch: { Args: { p_id: string }; Returns: Json }
+      api_delivery_receipt: {
+        Args: {
+          p_org: string
+          p_provider_id: string
+          p_sender: string
+          p_status: string
+        }
+        Returns: string
+      }
+      api_dispatch_result: {
+        Args: {
+          p_org: string
+          p_provider_id: string
+          p_request: string
+          p_result: string
+          p_sender: string
+        }
+        Returns: string
+      }
+      api_lease_dispatch: { Args: never; Returns: string }
       api_manager: { Args: { p_org: string }; Returns: boolean }
+      api_receive_status: {
+        Args: {
+          p_id: string
+          p_mid: string
+          p_org: string
+          p_sender: string
+          p_status: string
+        }
+        Returns: string
+      }
+      api_record_consent: {
+        Args: {
+          p_allowed: boolean
+          p_at: string
+          p_evidence: string
+          p_org: string
+          p_recipient: string
+          p_sender: string
+          p_template: string
+        }
+        Returns: boolean
+      }
       api_request_status: {
         Args: {
           p_client_id: string
@@ -5564,6 +5661,30 @@ export type Database = {
           p_sender: string
           p_template_id: string
           p_variables: Json
+        }
+        Returns: Json
+      }
+      api_submit: {
+        Args: {
+          p_client: string
+          p_event: string
+          p_language: string
+          p_org: string
+          p_recipient: string
+          p_sender: string
+          p_template: string
+          p_variables: Json
+          p_version: string
+        }
+        Returns: Json
+      }
+      api_template_snapshot: {
+        Args: {
+          p_lang: string
+          p_org: string
+          p_sender: string
+          p_template: string
+          p_vars: Json
         }
         Returns: Json
       }

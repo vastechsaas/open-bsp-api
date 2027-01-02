@@ -95,5 +95,39 @@ select is(available_credits,5::bigint,'failed outbox insert does not spend credi
 where organization_id='10900000-0000-4000-8000-000000000001';
 select is(count(*),0::bigint,'failed request not persisted') from public.api_requests
 where organization_id='10900000-0000-4000-8000-000000000001' and event_id='INV-3';
+alter table public.api_outbox drop constraint test_outage;
+create function pg_temp.dispatch(outcome text, mid text) returns text language sql as $$
+  select public.api_dispatch_result(organization_id,id,sender_address,outcome,mid)
+  from public.api_requests where sender_address='109000001' and event_id='INV-1'
+$$;
+create function pg_temp.receipt(outcome text) returns text language sql as $$
+  select public.api_delivery_receipt('10900000-0000-4000-8000-000000000001','109000001','wamid.mock',outcome)
+$$;
+select ok(not exists(select from pg_proc p cross join (values ('anon'),('authenticated')) v(role_name)
+  where p.pronamespace='public'::regnamespace and proname in ('api_delivery_receipt','api_dispatch_result')
+    and has_function_privilege(v.role_name,p.oid,'execute')),'merchants cannot settle or release');
+select is(pg_temp.dispatch('uncertain',null),'uncertain','timeout holds credit');
+select is(pg_temp.dispatch('accepted','wamid.mock'),'accepted','late provider response');
+select is(pg_temp.dispatch('accepted','wamid.other'),'conflict','no rebinding');
+select is(pg_temp.receipt('sent'),'accepted','sent is not delivery');
+select is(public.api_delivery_receipt('10900000-0000-4000-8000-000000000002','109000001','wamid.mock','failed'),
+  'not_found','other organization cannot release');
+select is(public.api_delivery_receipt('10900000-0000-4000-8000-000000000001','109000002','wamid.mock','failed'),
+  'not_found','other sender cannot release');
+select is(reserved_credits,1::bigint,'still reserved') from public.api_limits
+where organization_id='10900000-0000-4000-8000-000000000001';
+select is(pg_temp.receipt('read'),'delivered','read alone settles');
+select is(pg_temp.receipt('delivered'),'delivered','duplicate delivery harmless');
+select is(pg_temp.receipt('failed'),'conflict','cannot reverse settlement');
+select ok(reserved_credits=0 and available_credits=5,'charged once') from public.api_limits
+where organization_id='10900000-0000-4000-8000-000000000001';
+select is(public.api_dispatch_result(organization_id,id,sender_address,'accepted','wamid.two'),'accepted','second merchant accepted')
+from public.api_requests where sender_address='109000002' and event_id='INV-1';
+select is(public.api_delivery_receipt('10900000-0000-4000-8000-000000000002','109000002','wamid.two','failed'),
+  'failed','confirmed provider failure');
+select is(public.api_delivery_receipt('10900000-0000-4000-8000-000000000002','109000002','wamid.two','failed'),
+  'failed','repeated failure');
+select ok(reserved_credits=0 and available_credits=1,'refunded once') from public.api_limits
+where organization_id='10900000-0000-4000-8000-000000000002';
 select * from finish();
 rollback;

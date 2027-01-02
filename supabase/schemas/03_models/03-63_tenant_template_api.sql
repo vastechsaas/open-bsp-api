@@ -43,6 +43,8 @@ create table public.api_requests (
   id uuid primary key default gen_random_uuid(),
   api_client_id uuid not null,
   event_id text not null check (event_id ~ '^[A-Za-z0-9_.:-]{1,128}$'),
+  provider_message_id text unique,
+  template_snapshot jsonb,
   sender_address text not null,
   template_id uuid not null,
   language text not null,
@@ -58,7 +60,23 @@ create table public.api_requests (
 );
 create index api_requests_period on public.api_requests(organization_id,created_at);
 
+create table public.api_recipient_consent (
+  organization_id uuid not null,
+  sender_address text not null,
+  template_id uuid not null,
+  recipient text not null check (recipient ~ '^[+][1-9][0-9]{6,14}$'),
+  allowed boolean not null,
+  evidence_ref text not null check(length(btrim(evidence_ref)) between 1 and 200),
+  observed_at timestamptz not null,
+  primary key (organization_id,sender_address,template_id,recipient),
+  foreign key (organization_id,template_id) references public.message_templates(organization_id,id) on delete cascade,
+  foreign key (organization_id,sender_address) references public.organizations_addresses(organization_id,address) on delete cascade
+);
+alter table public.api_recipient_consent enable row level security;
+revoke all on public.api_recipient_consent from public,anon,authenticated,service_role;
+
 create table public.api_outbox (
+  lease_until timestamptz,
   organization_id uuid not null,
   request_id uuid primary key,
   state text not null default 'pending' check (state in ('pending','held','published','dead')),
