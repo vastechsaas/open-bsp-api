@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { verify } from "../_shared/template-token.ts";
 import { send } from "./send.ts";
+import { buttonsSchema, checkMedia, headerSchema, pack } from "./parts.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -13,7 +14,9 @@ const input = z.strictObject({
   template_id: z.uuid(),
   language: z.string().min(1).max(20),
   recipient: z.string().regex(/^\+[1-9]\d{6,14}$/),
-  variables: z.record(z.string(), z.string()),
+  variables: z.record(z.string().regex(/^[1-9][0-9]?$/), z.string()),
+  header: headerSchema.optional(),
+  buttons: buttonsSchema.optional(),
 });
 function reply(status: number, data: unknown) {
   return Response.json(data, {
@@ -49,6 +52,8 @@ Deno.serve(async (req) => {
         job,
         id,
         Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") || "",
+        fetch,
+        Deno.env.get("TEMPLATE_MEDIA_HOSTS") || "{}",
       );
       const { data } = await db.rpc("api_dispatch_result", {
         p_org: job.org,
@@ -86,7 +91,7 @@ Deno.serve(async (req) => {
     const v = input.parse(
       JSON.parse(new TextDecoder().decode(buf.subarray(0, count))),
     );
-    const { data } = await db.rpc("api_submit", {
+    const args = {
       p_client: identity.client,
       p_org: identity.org,
       p_version: identity.version,
@@ -95,8 +100,35 @@ Deno.serve(async (req) => {
       p_template: v.template_id,
       p_language: v.language,
       p_recipient: v.recipient,
-      p_variables: v.variables,
-    }).throwOnError();
+      p_variables: pack(v.variables, v.header, v.buttons),
+    };
+    if (v.header) {
+      const { data: info } = await db.rpc("api_media_preflight", args)
+        .throwOnError();
+      if (info.error) {
+        return reply(
+          info.error === "invalid_token"
+            ? 401
+            : info.error === "forbidden"
+            ? 403
+            : 400,
+          { error: info.error },
+        );
+      }
+      if (
+        !info.replay &&
+        !await checkMedia(
+          v.header,
+          identity.org,
+          v.sender,
+          info.token || Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") || "",
+          Deno.env.get("TEMPLATE_MEDIA_HOSTS") || "{}",
+        )
+      ) {
+        return reply(400, { error: "invalid_media" });
+      }
+    }
+    const { data } = await db.rpc("api_submit", args).throwOnError();
     const codes: Record<string, number> = {
       invalid_token: 401,
       invalid_request: 400,

@@ -1,3 +1,4 @@
+import { pack } from "./parts.ts";
 import { send } from "./send.ts";
 const job = {
   org: "demo",
@@ -33,5 +34,45 @@ Deno.test("no retries on ambiguous outcomes", async () => {
       result.result !== (status === 400 ? "rejected" : "uncertain") ||
       calls !== 1
     ) throw Error("unexpected classification");
+  }
+});
+Deno.test("dispatch rechecks sender media before posting and never posts inaccessible media", async () => {
+  for (const allowed of [true, false]) {
+    const calls: string[] = [];
+    const outcome = await send(
+      {
+        ...job,
+        variables: pack({ "1": "item" }, { type: "document", id: "555" }, {
+          "0": { type: "quick_reply", payload: "ok" },
+        }),
+      },
+      "id",
+      "",
+      (url, init) => {
+        calls.push(String(url));
+        if (calls.length === 1) {
+          return Promise.resolve(
+            Response.json({
+              id: "555",
+              mime_type: "application/pdf",
+              file_size: 100,
+            }, { status: allowed ? 200 : 403 }),
+          );
+        }
+        const b = JSON.parse(String(init?.body));
+        if (
+          !String(url).endsWith("/messages") ||
+          b.template.components[0].parameters[0].document.id !== "555" ||
+          b.template.components[2].parameters[0].payload !== "ok"
+        ) throw Error("wrong components");
+        return Promise.resolve(
+          Response.json({ messages: [{ id: "message1" }] }),
+        );
+      },
+    );
+    if (
+      calls.length !== (allowed ? 2 : 1) ||
+      outcome.result !== (allowed ? "accepted" : "rejected")
+    ) throw Error("wrong result");
   }
 });

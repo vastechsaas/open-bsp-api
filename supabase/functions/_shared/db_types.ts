@@ -5618,6 +5618,20 @@ export type Database = {
       }
       api_lease_dispatch: { Args: never; Returns: string }
       api_manager: { Args: { p_org: string }; Returns: boolean }
+      api_media_preflight: {
+        Args: {
+          p_client: string
+          p_event: string
+          p_language: string
+          p_org: string
+          p_recipient: string
+          p_sender: string
+          p_template: string
+          p_variables: Json
+          p_version: string
+        }
+        Returns: Json
+      }
       api_receive_status: {
         Args: {
           p_id: string
@@ -5687,6 +5701,10 @@ export type Database = {
           p_vars: Json
         }
         Returns: Json
+      }
+      api_valid_parts: {
+        Args: { p_components: Json; p_vars: Json }
+        Returns: boolean
       }
       apply_campaign_receipt: {
         Args: { p_receipt_id: number }

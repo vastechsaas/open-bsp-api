@@ -145,10 +145,31 @@ and application/json. Example (fictional IDs, not a live send):
 }
 ```
 
-Use the WhatsApp phone number ID and local approved template UUID. Only numbered
-body parameters and optional static footer are supported. A 202 returns
-tracking_id and status, not proof of delivery. Retry with unchanged event_id and
-body. Never pass consent or organization in this request.
+Use the WhatsApp phone number ID and local approved template UUID. For a
+matching approved template, add these optional fields alongside numbered body
+variables:
+
+```json
+{
+  "header": { "type": "image", "id": "123456789" },
+  "buttons": {
+    "0": { "type": "url", "suffix": "order-101" },
+    "1": { "type": "quick_reply", "payload": "confirm-101" }
+  }
+}
+```
+
+Use exactly one of id (sender-owned Meta media ID) or link (public HTTPS).
+Configure TEMPLATE_MEDIA_HOSTS as an org UUID to trusted CDN hostname list, e.g.
+{"org-uuid":["cdn.example.org"]}. Only authorize dedicated public hosts under
+trusted control. No redirects. HEAD must report MIME and positive size. Limits:
+image JPEG/PNG 5 MiB, video MP4 16 MiB, document PDF 100 MiB. Metadata checks do
+not inspect file contents. Use stable URLs without secrets. Use zero-based
+approved button positions. Send only the dynamic URL suffix (letters, digits,
+underscore or hyphen) and quick reply payloads; omit static buttons. Carousels
+are not supported. A 202 returns tracking_id and status, not proof of delivery.
+Retry with unchanged event_id and body. Never pass consent or organization in
+this request.
 
 Trusted backend only: api_record_consent stores the latest decision for the
 organization, sender, template and recipient with evidence reference and UTC

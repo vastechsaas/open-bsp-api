@@ -1,5 +1,6 @@
 import { WHATSAPP_API_VERSION } from "../_shared/whatsapp.ts";
 
+import { checkMedia, components, headerSchema } from "./parts.ts";
 export type Job = {
   sender: string;
   recipient: string;
@@ -14,14 +15,32 @@ export async function send(
   id: string,
   fallback: string,
   post = fetch,
+  hosts = "{}",
 ) {
   const token = job.token || fallback;
   if (!token || !/^\d+$/.test(job.sender)) {
     return { result: "rejected", mid: null };
   }
-  const parameters = Object.keys(job.variables).sort((a, b) =>
-    Number(a) - Number(b)
-  ).map((k) => ({ type: "text", text: job.variables[k] }));
+  let parts;
+  try {
+    parts = components(job.variables);
+    if (
+      job.variables._header &&
+      !await checkMedia(
+        headerSchema.parse(JSON.parse(job.variables._header)),
+        job.org,
+        job.sender,
+        token,
+        hosts,
+        post,
+      )
+    ) {
+      return { result: "rejected", mid: null };
+    }
+  } catch {
+    // No /messages call was attempted, so release rather than hold the credit.
+    return { result: "rejected", mid: null };
+  }
   try {
     const res = await post(
       "https://graph.facebook.com/" + WHATSAPP_API_VERSION + "/" + job.sender +
@@ -42,9 +61,7 @@ export async function send(
           template: {
             name: job.name,
             language: { code: job.language },
-            ...(parameters.length
-              ? { components: [{ type: "body", parameters }] }
-              : {}),
+            ...(parts.length ? { components: parts } : {}),
           },
         }),
       },
